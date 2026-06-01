@@ -1,9 +1,9 @@
 === Kripanov Anticopia ===
 Contributors: kripanov
 Tags: anti-copy, copy-protection, right-click, devtools, anti-scraping
-Requires at least: 6.2
-Tested up to: 6.9
-Stable tag: 1.0.0
+Requires at least: 6.3
+Tested up to: 7.0
+Stable tag: 1.0.1
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -32,7 +32,7 @@ In addition to the common copy methods, the anti-copy protection also blocks ins
 
 = Compatibility =
 
-Compatible with WordPress 6.9 and PHP 7.4 or greater. Uses the `defer` loading strategy of `wp_enqueue_script` (available since WP 6.3) to avoid blocking page rendering.
+Compatible with WordPress 7.0 and PHP 7.4 or greater. Uses the `defer` loading strategy of `wp_enqueue_script` (available since WP 6.3) to avoid blocking page rendering. Frontend-only: does not load scripts in wp-admin or the block editor, so it is unaffected by the iframed editor changes in WordPress 7.0.
 
 = Privacy =
 
@@ -79,6 +79,11 @@ Yes. From **Settings > Anticopia** you can edit the text shown to the visitor wh
 
 == Changelog ==
 
+= 1.0.1 =
+* Verified compatibility with WordPress 7.0.
+* Replaced `wp_localize_script()` with `wp_add_inline_script()` for passing configuration to JavaScript.
+* Minimum WordPress version raised to 6.3 (required for the `defer` script loading strategy).
+
 = 1.0.0 =
 * Initial release.
 * Disables right-click, text selection, copy, cut and paste.
@@ -93,6 +98,9 @@ Yes. From **Settings > Anticopia** you can edit the text shown to the visitor wh
 * Compatible with WordPress 6.9 and PHP 7.4+.
 
 == Upgrade Notice ==
+
+= 1.0.1 =
+Verified compatibility with WordPress 7.0.
 
 = 1.0.0 =
 Initial stable release. Full anti-copy protection compatible with WordPress 6.9.

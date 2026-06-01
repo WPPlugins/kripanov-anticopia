@@ -2,9 +2,9 @@
 /**
  * Plugin Name:       Kripanov Anticopia
  * Description:       Anti-copy protection for WordPress. Disables right-click, keyboard shortcuts (copy, paste, cut, save, print), content selection, image dragging and inspection tools (DevTools) to prevent content theft and web scraping.
- * Version:           1.0.0
- * Requires at least: 6.2
- * Tested up to:      6.9
+ * Version:           1.0.1
+ * Requires at least: 6.3
+ * Tested up to:      7.0
  * Requires PHP:      7.4
  * Author:            Kripanov
  * License:           GPL-2.0-or-later
@@ -31,7 +31,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'KRIPANOV_ANTICOPIA_VERSION', '1.0.0' );
+define( 'KRIPANOV_ANTICOPIA_VERSION', '1.0.1' );
 define( 'KRIPANOV_ANTICOPIA_FILE', __FILE__ );
 define( 'KRIPANOV_ANTICOPIA_DIR', plugin_dir_path( __FILE__ ) );
 define( 'KRIPANOV_ANTICOPIA_URL', plugin_dir_url( __FILE__ ) );
@@ -158,7 +158,11 @@ function kripanov_anticopia_enqueue_assets() {
         'customMessage'     => wp_kses_post( (string) $options['custom_message'] ),
     );
 
-    wp_localize_script( 'kripanov-anticopia', 'KripanovAnticopia', $js_options );
+    wp_add_inline_script(
+        'kripanov-anticopia',
+        'window.KripanovAnticopia = ' . wp_json_encode( $js_options ) . ';',
+        'before'
+    );
 }
 add_action( 'wp_enqueue_scripts', 'kripanov_anticopia_enqueue_assets' );
 

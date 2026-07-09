@@ -18,18 +18,65 @@ body.anticopia-no-select * {
 /* Allow selection inside form fields. */
 body.anticopia-no-select input,
 body.anticopia-no-select textarea,
-body.anticopia-no-select [contenteditable="true"] {
+body.anticopia-no-select select,
+body.anticopia-no-select [contenteditable="true"],
+body.anticopia-no-select [contenteditable="true"] * {
     -webkit-user-select: text;
     -moz-user-select: text;
     -ms-user-select: text;
     user-select: text;
+    -webkit-touch-callout: default;
 }
 
 /* Disable image dragging. */
-body.anticopia-no-drag img {
+body.anticopia-no-drag img,
+body.anticopia-no-drag picture,
+body.anticopia-no-drag svg {
     -webkit-user-drag: none;
     user-drag: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+/* Extra image protection layer. */
+body.anticopia-protect-images img,
+body.anticopia-protect-images picture img {
+    -webkit-touch-callout: none;
     pointer-events: auto;
+}
+
+body.anticopia-protect-images figure {
+    position: relative;
+}
+
+/* Soft overlay on figures to hinder casual save-as. */
+body.anticopia-protect-images figure::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: transparent;
+    pointer-events: auto;
+}
+
+body.anticopia-protect-images figure a,
+body.anticopia-protect-images figure button,
+body.anticopia-protect-images figure figcaption {
+    position: relative;
+    z-index: 2;
+}
+
+/* Mobile long-press / callout. */
+body.anticopia-no-touchcallout,
+body.anticopia-no-touchcallout * {
+    -webkit-touch-callout: none;
+}
+
+body.anticopia-no-touchcallout input,
+body.anticopia-no-touchcallout textarea,
+body.anticopia-no-touchcallout select,
+body.anticopia-no-touchcallout [contenteditable="true"] {
+    -webkit-touch-callout: default;
 }
 
 /* Hide content when printing. */

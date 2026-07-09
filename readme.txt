@@ -3,31 +3,34 @@ Contributors: kripanov
 Tags: anti-copy, copy-protection, right-click, devtools, anti-scraping
 Requires at least: 6.3
 Tested up to: 7.0
-Stable tag: 1.0.1
+Stable tag: 1.1.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Anti-copy protection: disables right-click, text selection, copy, paste, keyboard shortcuts and browser inspection tools.
+Anti-copy protection: disables right-click, text selection, copy, paste, keyboard shortcuts, mobile long-press and browser inspection tools.
 
 == Description ==
 
-**Kripanov Anticopia** protects your WordPress content against content theft and web scraping. When activated, it disables keyboard shortcuts, right-click, copy and paste, text selection, image dragging and browser inspection tools on your website.
+**Kripanov Anticopia** protects your WordPress content against content theft and web scraping. When activated, it disables keyboard shortcuts, right-click, copy and paste, text selection, image dragging, mobile long-press and browser inspection tools on your website.
 
-In addition to the common copy methods, the anti-copy protection also blocks inspection tools (DevTools), providing a protected site where copyright infringement is made significantly harder.
+In addition to the common copy methods, the anti-copy protection also blocks inspection tools (DevTools), poisons the clipboard on blocked copy attempts, and lets you exclude specific roles or URLs.
 
 = Features =
 
 * Disable the right-click context menu.
 * Prevent text selection across the whole site.
 * Block copy, cut and paste actions.
-* Block keyboard shortcuts: `Ctrl+C`, `Ctrl+X`, `Ctrl+V`, `Ctrl+A`, `Ctrl+S`.
-* Block browser inspection tools: `F12`, `Ctrl+Shift+I`, `Ctrl+Shift+J`, `Ctrl+Shift+C`, `Ctrl+Shift+K`, `Ctrl+U`.
+* Replace copied text with a custom protection notice (clipboard poison).
+* Block keyboard shortcuts: `Ctrl/Cmd+C`, `Ctrl/Cmd+X`, `Ctrl/Cmd+V`, `Ctrl/Cmd+A`, `Ctrl/Cmd+S`.
+* Block browser inspection tools: `F12`, `Ctrl/Cmd+Shift+I/J/C/K`, `Cmd+Option+I`, `Ctrl/Cmd+U`.
 * Basic detection of DevTools being open.
-* Prevent image dragging and saving.
-* Block printing (`Ctrl+P`) and hide content on print.
+* Prevent image dragging and add extra figure overlays.
+* Block mobile long-press / callout gestures.
+* Block printing (`Ctrl/Cmd+P`) and hide content on print.
+* Early inline guard in `<head>` to reduce the unprotected load window.
 * Customizable notice message shown when a copy attempt is made.
-* Option to exclude administrators from the protection.
+* Option to exclude administrators, specific roles and URL paths.
 * Full settings panel under **Settings > Anticopia**.
 
 = Compatibility =
@@ -53,31 +56,42 @@ No. No client-side protection is absolute: a technically skilled user can disabl
 
 = Can administrators be excluded from the protection? =
 
-Yes. By default, users with the `manage_options` capability are excluded so they can continue editing, copying and inspecting the site during their work. This option can be disabled from the plugin settings.
+Yes. By default, users with the `manage_options` capability are excluded so they can continue editing, copying and inspecting the site during their work. This option can be disabled from the plugin settings. You can also exclude additional roles and specific URL paths.
 
 = Does it affect site performance? =
 
-Not noticeably. The script is very lightweight (about 6 KB) and is loaded with the `defer` strategy so it does not block page rendering.
+Not noticeably. The script is very lightweight and is loaded with the `defer` strategy so it does not block page rendering. A tiny early guard is also printed in the document head.
 
 = Does it work with contact forms and comments? =
 
-Yes. The plugin detects `input`, `textarea` fields and elements with `contenteditable="true"`, allowing users to type, copy and paste inside them normally.
+Yes. The plugin detects `input`, `textarea`, `select` fields and elements with `contenteditable="true"`, allowing users to type, copy and paste inside them normally.
 
 = Does it work on mobile devices? =
 
-Yes. Selection, context menu and image dragging protections work on both desktop and mobile devices.
+Yes. Selection, context menu, image dragging and long-press protections work on both desktop and mobile devices.
 
 = Can I customize the notice message? =
 
-Yes. From **Settings > Anticopia** you can edit the text shown to the visitor when they try to copy content.
+Yes. From **Settings > Anticopia** you can edit the toast text and the clipboard replacement text shown when a visitor tries to copy content.
 
 == Screenshots ==
 
 1. Plugin settings panel under **Settings > Anticopia**.
-2. Floating notice shown when attempting to copy protected content.
+2. Floating notice shown when attempting to copy content.
 3. Granular options to enable or disable each type of protection.
 
 == Changelog ==
+
+= 1.1.0 =
+* Clipboard poison: replace blocked copy/cut content with a custom notice text.
+* Mobile long-press / touch-callout protection.
+* Extra image protection (figure overlays, block Ctrl/Cmd+click and middle-click on images).
+* Exclude protection by WordPress role slugs.
+* Exclude protection by URL / path patterns (supports `*`).
+* Early inline guard in `wp_head` to reduce the unprotected window before deferred JS loads.
+* Improved editable-field detection (`select`, nested `contenteditable`).
+* Expanded macOS DevTools shortcuts (Cmd+Option+I/J/C/U).
+* Skip protection on the WordPress login screen.
 
 = 1.0.1 =
 * Verified compatibility with WordPress 7.0.
@@ -98,6 +112,9 @@ Yes. From **Settings > Anticopia** you can edit the text shown to the visitor wh
 * Compatible with WordPress 6.9 and PHP 7.4+.
 
 == Upgrade Notice ==
+
+= 1.1.0 =
+Stronger client-side protection: clipboard poison, mobile gestures, image overlays and role/URL exclusions.
 
 = 1.0.1 =
 Verified compatibility with WordPress 7.0.

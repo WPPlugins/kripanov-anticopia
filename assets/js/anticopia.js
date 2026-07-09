@@ -8,6 +8,29 @@
     'use strict';
 
     var opts = window.KripanovAnticopia || {};
+    var LONG_PRESS_MS = 480;
+    var touchTimer = null;
+    var touchMoved = false;
+
+    function isEditable(el) {
+        if (!el) return false;
+        var node = el.nodeType === 3 ? el.parentElement : el;
+        if (!node || !node.tagName) return false;
+        var tag = node.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+        if (node.isContentEditable) return true;
+        if (typeof node.closest === 'function' && node.closest('[contenteditable="true"]')) return true;
+        return false;
+    }
+
+    function isImageTarget(el) {
+        if (!el) return false;
+        var node = el.nodeType === 3 ? el.parentElement : el;
+        if (!node) return false;
+        if (node.tagName === 'IMG' || node.tagName === 'PICTURE' || node.tagName === 'SVG') return true;
+        if (typeof node.closest === 'function' && node.closest('img, picture, svg, figure')) return true;
+        return false;
+    }
 
     function showNotice(msg) {
         if (!opts.showMessage) return;
@@ -38,76 +61,142 @@
         return false;
     }
 
+    function poisonClipboard(e) {
+        var text = opts.clipboardText || opts.customMessage || 'Protected content.';
+        try {
+            if (e && e.clipboardData && typeof e.clipboardData.setData === 'function') {
+                e.clipboardData.setData('text/plain', text);
+                if (e.clipboardData.types && e.clipboardData.clearData) {
+                    try { e.clipboardData.clearData('text/html'); } catch (err) { /* noop */ }
+                }
+            }
+        } catch (err) { /* noop */ }
+
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            try {
+                navigator.clipboard.writeText(text).catch(function () { /* noop */ });
+            } catch (err2) { /* noop */ }
+        }
+    }
+
     // Block right-click.
     if (opts.disableRightClick) {
         document.addEventListener('contextmenu', function (e) {
-            block(e);
-        }, false);
+            if (isEditable(e.target)) return true;
+            return block(e);
+        }, true);
     }
 
     // Block mouse selection.
     if (opts.disableSelection) {
         document.addEventListener('selectstart', function (e) {
-            var t = e.target;
-            if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) {
-                return true;
-            }
+            if (isEditable(e.target)) return true;
             e.preventDefault();
             return false;
-        }, false);
+        }, true);
 
         document.addEventListener('mousedown', function (e) {
             if (e.detail > 1) {
-                var t = e.target;
-                if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) {
-                    return true;
-                }
+                if (isEditable(e.target)) return true;
                 e.preventDefault();
             }
-        }, false);
+        }, true);
     }
 
     // Block copy.
     if (opts.disableCopy) {
         document.addEventListener('copy', function (e) {
-            var t = e.target;
-            if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) {
-                return true;
+            if (isEditable(e.target)) return true;
+            if (opts.emptyClipboard) {
+                poisonClipboard(e);
             }
-            block(e);
-        }, false);
+            return block(e);
+        }, true);
     }
 
     // Block cut.
     if (opts.disableCut) {
         document.addEventListener('cut', function (e) {
-            var t = e.target;
-            if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) {
-                return true;
+            if (isEditable(e.target)) return true;
+            if (opts.emptyClipboard) {
+                poisonClipboard(e);
             }
-            block(e);
-        }, false);
+            return block(e);
+        }, true);
     }
 
     // Block paste.
     if (opts.disablePaste) {
         document.addEventListener('paste', function (e) {
-            var t = e.target;
-            if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) {
-                return true;
-            }
-            block(e);
-        }, false);
+            if (isEditable(e.target)) return true;
+            return block(e);
+        }, true);
     }
 
-    // Block image dragging.
-    if (opts.disableDragImg) {
+    // Block image dragging / drop.
+    if (opts.disableDragImg || opts.protectImages) {
         document.addEventListener('dragstart', function (e) {
-            if (e.target && e.target.tagName === 'IMG') {
+            if (isImageTarget(e.target) || (e.target && e.target.tagName === 'A' && e.target.querySelector('img'))) {
+                e.preventDefault();
+                showNotice(opts.customMessage);
+                return false;
+            }
+        }, true);
+
+        document.addEventListener('drop', function (e) {
+            if (isImageTarget(e.target)) {
                 e.preventDefault();
                 return false;
             }
-        }, false);
+        }, true);
+    }
+
+    // Extra image protection: block open-in-new-tab style middle clicks on images.
+    if (opts.protectImages) {
+        document.addEventListener('auxclick', function (e) {
+            if (e.button === 1 && isImageTarget(e.target)) {
+                return block(e);
+            }
+        }, true);
+
+        document.addEventListener('click', function (e) {
+            if (!e.ctrlKey && !e.metaKey) return;
+            if (isImageTarget(e.target)) {
+                return block(e);
+            }
+        }, true);
+    }
+
+    // Mobile long-press / callout protection.
+    if (opts.disableMobileGestures) {
+        document.addEventListener('touchstart', function (e) {
+            if (isEditable(e.target)) return;
+            touchMoved = false;
+            clearTimeout(touchTimer);
+            touchTimer = setTimeout(function () {
+                if (!touchMoved) {
+                    showNotice(opts.customMessage);
+                }
+            }, LONG_PRESS_MS);
+        }, { passive: true, capture: true });
+
+        document.addEventListener('touchmove', function () {
+            touchMoved = true;
+            clearTimeout(touchTimer);
+        }, { passive: true, capture: true });
+
+        document.addEventListener('touchend', function () {
+            clearTimeout(touchTimer);
+        }, { passive: true, capture: true });
+
+        document.addEventListener('touchcancel', function () {
+            clearTimeout(touchTimer);
+        }, { passive: true, capture: true });
+
+        document.addEventListener('gesturestart', function (e) {
+            if (isEditable(e.target)) return;
+            e.preventDefault();
+        }, true);
     }
 
     // Block keyboard shortcuts and inspection tools.
@@ -117,18 +206,24 @@
             var code = e.keyCode || e.which;
             var ctrl = e.ctrlKey || e.metaKey;
             var shift = e.shiftKey;
+            var alt = e.altKey;
 
             // DevTools: F12.
             if (opts.disableDevtools && (code === 123 || key === 'f12')) {
                 return block(e);
             }
 
-            // DevTools: Ctrl+Shift+I / J / C / K.
+            // DevTools: Ctrl/Cmd+Shift+I / J / C / K.
             if (opts.disableDevtools && ctrl && shift && ['i', 'j', 'c', 'k'].indexOf(key) !== -1) {
                 return block(e);
             }
 
-            // View source: Ctrl+U.
+            // macOS DevTools: Cmd+Option+I / J / C / U.
+            if (opts.disableDevtools && e.metaKey && alt && ['i', 'j', 'c', 'u'].indexOf(key) !== -1) {
+                return block(e);
+            }
+
+            // View source: Ctrl/Cmd+U.
             if (opts.disableDevtools && ctrl && key === 'u') {
                 return block(e);
             }
@@ -136,23 +231,24 @@
             if (opts.disableShortcuts && ctrl) {
                 // Copy / Cut / Paste / Select all / Save.
                 if (['c', 'x', 'v', 'a', 's'].indexOf(key) !== -1) {
-                    var t = e.target;
-                    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) {
-                        // Allow inside form fields.
+                    if (isEditable(e.target)) {
                         if (key === 's') {
                             return block(e);
                         }
                         return true;
                     }
+                    if ((key === 'c' || key === 'x') && opts.emptyClipboard) {
+                        poisonClipboard(e);
+                    }
                     return block(e);
                 }
             }
 
-            // Print: Ctrl+P.
+            // Print: Ctrl/Cmd+P.
             if (opts.disablePrint && ctrl && key === 'p') {
                 return block(e);
             }
-        }, false);
+        }, true);
     }
 
     // Block printing via window.print.
@@ -164,12 +260,12 @@
         } catch (err) { /* noop */ }
 
         window.addEventListener('beforeprint', function (e) {
-            e.preventDefault();
+            if (e && e.preventDefault) e.preventDefault();
             showNotice(opts.customMessage);
         });
     }
 
-    // Basic DevTools open detection.
+    // Basic DevTools open detection (heuristic only).
     if (opts.disableDevtools) {
         var devtoolsOpen = false;
         var threshold = 160;

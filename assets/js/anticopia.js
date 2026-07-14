@@ -23,8 +23,19 @@
         return false;
     }
 
+    /** YouTube/Vimeo iframes, HTML5 video/audio — must remain clickable/tappable. */
+    function isMediaEmbed(el) {
+        if (!el) return false;
+        var node = el.nodeType === 3 ? el.parentElement : el;
+        if (!node || typeof node.closest !== 'function') return false;
+        return !!node.closest(
+            'iframe, video, audio, embed, object, .wp-block-embed, .wp-block-video, .wp-block-audio, .wp-block-embed__wrapper'
+        );
+    }
+
     function isImageTarget(el) {
         if (!el) return false;
+        if (isMediaEmbed(el)) return false;
         var node = el.nodeType === 3 ? el.parentElement : el;
         if (!node) return false;
         if (node.tagName === 'IMG' || node.tagName === 'PICTURE' || node.tagName === 'SVG') return true;
@@ -82,7 +93,7 @@
     // Block right-click.
     if (opts.disableRightClick) {
         document.addEventListener('contextmenu', function (e) {
-            if (isEditable(e.target)) return true;
+            if (isEditable(e.target) || isMediaEmbed(e.target)) return true;
             return block(e);
         }, true);
     }
@@ -170,7 +181,7 @@
     // Mobile long-press / callout protection.
     if (opts.disableMobileGestures) {
         document.addEventListener('touchstart', function (e) {
-            if (isEditable(e.target)) return;
+            if (isEditable(e.target) || isMediaEmbed(e.target)) return;
             touchMoved = false;
             clearTimeout(touchTimer);
             touchTimer = setTimeout(function () {
@@ -194,7 +205,7 @@
         }, { passive: true, capture: true });
 
         document.addEventListener('gesturestart', function (e) {
-            if (isEditable(e.target)) return;
+            if (isEditable(e.target) || isMediaEmbed(e.target)) return;
             e.preventDefault();
         }, true);
     }

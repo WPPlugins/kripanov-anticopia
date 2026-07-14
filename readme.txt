@@ -3,7 +3,7 @@ Contributors: kripanov
 Tags: anti-copy, copy-protection, right-click, devtools, anti-scraping
 Requires at least: 6.3
 Tested up to: 7.0
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -81,6 +81,10 @@ Yes. From **Settings > Anticopia** you can edit the toast text and the clipboard
 3. Granular options to enable or disable each type of protection.
 
 == Changelog ==
+
+= 1.1.1 =
+* Fix: YouTube/Vimeo and other video embeds are clickable again on mobile (figure image overlay no longer covers iframes).
+* Exclude embeds, video and audio from image/touch protection so play controls work normally.
 
 = 1.1.0 =
 * Clipboard poison: replace blocked copy/cut content with a custom notice text.

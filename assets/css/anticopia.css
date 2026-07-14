@@ -49,8 +49,9 @@ body.anticopia-protect-images figure {
     position: relative;
 }
 
-/* Soft overlay on figures to hinder casual save-as. */
-body.anticopia-protect-images figure::after {
+/* Soft overlay on figures to hinder casual save-as.
+   Skip embeds (YouTube/Vimeo/etc.): the overlay would block play/tap. */
+body.anticopia-protect-images figure:not(.wp-block-embed):not(.wp-block-video):not(.wp-block-audio)::after {
     content: "";
     position: absolute;
     inset: 0;
@@ -59,9 +60,25 @@ body.anticopia-protect-images figure::after {
     pointer-events: auto;
 }
 
+/* No overlay when the figure contains interactive media (classic embeds, shortcodes). */
+body.anticopia-protect-images figure:has(iframe)::after,
+body.anticopia-protect-images figure:has(video)::after,
+body.anticopia-protect-images figure:has(audio)::after,
+body.anticopia-protect-images figure:has(embed)::after,
+body.anticopia-protect-images figure:has(object)::after {
+    display: none !important;
+    pointer-events: none !important;
+}
+
 body.anticopia-protect-images figure a,
 body.anticopia-protect-images figure button,
-body.anticopia-protect-images figure figcaption {
+body.anticopia-protect-images figure figcaption,
+body.anticopia-protect-images figure iframe,
+body.anticopia-protect-images figure video,
+body.anticopia-protect-images figure audio,
+body.anticopia-protect-images figure embed,
+body.anticopia-protect-images figure object,
+body.anticopia-protect-images .wp-block-embed__wrapper {
     position: relative;
     z-index: 2;
 }
@@ -75,7 +92,12 @@ body.anticopia-no-touchcallout * {
 body.anticopia-no-touchcallout input,
 body.anticopia-no-touchcallout textarea,
 body.anticopia-no-touchcallout select,
-body.anticopia-no-touchcallout [contenteditable="true"] {
+body.anticopia-no-touchcallout [contenteditable="true"],
+body.anticopia-no-touchcallout iframe,
+body.anticopia-no-touchcallout video,
+body.anticopia-no-touchcallout audio,
+body.anticopia-no-touchcallout .wp-block-embed,
+body.anticopia-no-touchcallout .wp-block-embed * {
     -webkit-touch-callout: default;
 }
 

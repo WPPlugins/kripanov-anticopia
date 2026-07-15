@@ -27,6 +27,8 @@
         return;
     }
 
+    // Do NOT use bare `header`/`footer` tags: Newspaper/Cloud often wrap the
+    // single featured image inside <header class="td-post-title"> etc.
     var SKIP_HOST = [
         '.anticopia-wm-skip',
         '.td-header-wrap',
@@ -50,16 +52,17 @@
         '.avatar',
         '.emoji',
         '.wp-smiley',
-        'header',
-        'footer',
         '.widget_media_image' // sidebars often logos; still allow post widgets below via featured selectors
     ].join(',');
 
     var HOST_SELECTOR = [
-        // Newspaper / tagDiv
+        // Newspaper / tagDiv / Cloud Library
         '.td-module-thumb',
         '.td-post-featured-image',
         '.tdb-featured-image-bg',
+        '.tdb_single_featured_image',
+        '.tdb_single_featured_image .tdb-block-inner',
+        '.tdb_single_bg_featured_image',
         // Gutenberg
         '.wp-block-post-featured-image',
         '.wp-block-image',
@@ -88,7 +91,10 @@
     ].join(',');
 
     var FEATURED_IMG_SELECTOR = [
-        // Newspaper
+        // Newspaper / Cloud Library (single post featured)
+        '.tdb_single_featured_image img',
+        '.tdb_single_featured_image .entry-thumb',
+        'img.entry-thumb.td-modal-image',
         '.td-module-thumb .entry-thumb',
         '.td-post-featured-image .entry-thumb',
         '.td-post-featured-image img',
@@ -142,6 +148,7 @@
     ].join(',');
 
     var FEATURED_ZONE = [
+        '.tdb_single_featured_image',
         '.td-module-thumb',
         '.td-post-featured-image',
         '.wp-block-post-featured-image',
@@ -155,7 +162,18 @@
     ].join(',');
 
     function skipHost(el) {
-        return !el || !el.closest || !!el.closest(SKIP_HOST);
+        if (!el || !el.closest) {
+            return true;
+        }
+        // Category exclusions always win (even inside featured/module thumbs).
+        if (el.closest('.anticopia-wm-skip')) {
+            return true;
+        }
+        // Featured thumbs may sit inside <header> etc. — still allow watermark there.
+        if (el.closest(FEATURED_ZONE)) {
+            return false;
+        }
+        return !!el.closest(SKIP_HOST);
     }
 
     function isTinyImage(img) {
@@ -239,38 +257,82 @@
     }
 
     function burnedSrc(src, context) {
-        if (!src || !wm.ajaxUrl) {
+        if (!src) {
             return '';
         }
-        return wm.ajaxUrl + (wm.ajaxUrl.indexOf('?') >= 0 ? '&' : '?') +
+        // Prefer frontend endpoint (avoids admin-ajax is_admin 403).
+        var base = wm.serveUrl || wm.ajaxUrl || '';
+        if (!base) {
+            return '';
+        }
+        var join = base.indexOf('?') >= 0 ? '&' : '?';
+        if (wm.serveUrl) {
+            return base + join +
+                'kripanov_wm=1' +
+                '&ctx=' + encodeURIComponent(context) +
+                '&src=' + encodeURIComponent(src);
+        }
+        return base + join +
             'action=kripanov_anticopia_wm' +
             '&ctx=' + encodeURIComponent(context) +
             '&src=' + encodeURIComponent(src);
+    }
+
+    function swapImageSrc(el, next) {
+        if (!el || !next) {
+            return;
+        }
+        // Drop srcset immediately so the browser cannot keep an unmarked candidate.
+        el.removeAttribute('srcset');
+        el.removeAttribute('sizes');
+        el.setAttribute('data-anticopia-burned', 'pending');
+
+        // Preload so we never blank the thumb if burn/redirect fails.
+        var probe = new Image();
+        probe.onload = function () {
+            // Prefer the final URL after redirects when available.
+            var finalUrl = probe.currentSrc || probe.src || next;
+            el.removeAttribute('srcset');
+            el.removeAttribute('sizes');
+            el.setAttribute('src', finalUrl);
+            ['data-src', 'data-lazy-src', 'data-img-url'].forEach(function (attr) {
+                if (el.hasAttribute(attr)) {
+                    el.setAttribute(attr, finalUrl);
+                }
+            });
+            el.setAttribute('data-anticopia-burned', '1');
+        };
+        probe.onerror = function () {
+            el.setAttribute('data-anticopia-burned', '0');
+        };
+        probe.src = next;
     }
 
     function applyBurned(el, context) {
         if (!el || skipHost(el)) {
             return;
         }
+        if (el.getAttribute && el.getAttribute('data-anticopia-burned') === '1') {
+            return;
+        }
+        if (el.getAttribute && el.getAttribute('data-anticopia-burned') === 'pending') {
+            return;
+        }
 
         if (el.tagName === 'IMG') {
-            var src = el.currentSrc || el.getAttribute('src') || el.getAttribute('data-src') || el.getAttribute('data-lazy-src') || el.getAttribute('data-img-url') || '';
-            if (!src || src.indexOf('anticopia_wm') !== -1 || src.indexOf('kripanov-anticopia-wm') !== -1) {
+            // Prefer the authored src (not currentSrc from unmarked srcset).
+            var src = el.getAttribute('data-img-url') || el.getAttribute('data-src') || el.getAttribute('data-lazy-src') || el.getAttribute('src') || el.currentSrc || '';
+            if (!src || src.indexOf('kripanov_wm=') !== -1 || src.indexOf('anticopia_wm') !== -1 || src.indexOf('kripanov-anticopia-wm') !== -1) {
+                return;
+            }
+            if (src.indexOf('data:') === 0) {
                 return;
             }
             var next = burnedSrc(src, context);
             if (!next) {
                 return;
             }
-            el.setAttribute('src', next);
-            if (el.hasAttribute('srcset')) {
-                el.removeAttribute('srcset');
-            }
-            ['data-src', 'data-lazy-src', 'data-img-url'].forEach(function (attr) {
-                if (el.hasAttribute(attr)) {
-                    el.setAttribute(attr, next);
-                }
-            });
+            swapImageSrc(el, next);
             return;
         }
 
@@ -286,15 +348,23 @@
                 bg = m[1];
             }
         }
-        if (!bg || bg.indexOf('kripanov-anticopia-wm') !== -1) {
+        if (!bg || bg.indexOf('kripanov_wm=') !== -1 || bg.indexOf('kripanov-anticopia-wm') !== -1) {
             return;
         }
         var burned = burnedSrc(bg, context);
         if (!burned) {
             return;
         }
-        el.style.setProperty('background-image', 'url("' + burned + '")', 'important');
-        el.setAttribute('data-img-url', burned);
+        var probeBg = new Image();
+        probeBg.onload = function () {
+            el.style.setProperty('background-image', 'url("' + burned + '")', 'important');
+            el.setAttribute('data-img-url', burned);
+            el.setAttribute('data-anticopia-burned', '1');
+        };
+        probeBg.onerror = function () {
+            el.setAttribute('data-anticopia-burned', '0');
+        };
+        probeBg.src = burned;
     }
 
     function queryAll(selector) {
@@ -358,6 +428,9 @@
     var running = false;
     function run() {
         if (wm.skipPage || running) {
+            return;
+        }
+        if (document.body && document.body.classList && document.body.classList.contains('anticopia-wm-skip-page')) {
             return;
         }
         running = true;
@@ -431,12 +504,26 @@
     bindElementor();
 
     // Divi modules init (classic jQuery event still used widely).
+    // Newspaper infinite scroll / ajax blocks also land here via ajaxComplete.
     if (window.jQuery) {
         jQuery(document).on('et_pb_after_init_modules et_pb_after_ajax_load', function () {
             schedule(80);
         });
         jQuery(window).on('et_pb_animation_complete', function () {
             schedule(80);
+        });
+        jQuery(document).ajaxComplete(function (event, xhr, settings) {
+            try {
+                var url = (settings && settings.url) ? String(settings.url) : '';
+                if (
+                    url.indexOf('td_ajax_block') !== -1 ||
+                    url.indexOf('td_ajax') !== -1 ||
+                    url.indexOf('action=td_') !== -1
+                ) {
+                    schedule(120);
+                    schedule(600);
+                }
+            } catch (e) { /* noop */ }
         });
     }
 

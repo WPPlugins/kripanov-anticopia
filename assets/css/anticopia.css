@@ -271,9 +271,11 @@ body.anticopia-protect-images .anticopia-wm {
     transform: translate(-50%, -50%);
 }
 
-/* Do not let protect-images figure::after cover module thumbs. */
+/* Do not let protect-images figure::after cover module / single featured thumbs. */
 body.anticopia-protect-images .td-module-thumb::after,
-body.anticopia-protect-images .td-post-featured-image::after {
+body.anticopia-protect-images .td-post-featured-image::after,
+body.anticopia-protect-images .tdb_single_featured_image::after,
+body.anticopia-protect-images .tdb_single_featured_image .tdb-block-inner::after {
     display: none !important;
 }
 

@@ -175,6 +175,62 @@ function kripanov_anticopia_post_excludes_watermark( $post_id = null ) {
 }
 
 /**
+ * Whether a category term (or any of its ancestors) matches the exclusion list.
+ *
+ * @since 1.4.6
+ * @param int $term_id Category term ID.
+ * @return bool True = do NOT apply watermark on this category context.
+ */
+function kripanov_anticopia_term_excludes_watermark( $term_id ) {
+	$options = kripanov_anticopia_get_options();
+	$list    = kripanov_anticopia_parse_list( (string) $options['watermark_exclude_categories'] );
+	if ( empty( $list ) ) {
+		return false;
+	}
+
+	$term_id = absint( $term_id );
+	if ( ! $term_id ) {
+		return false;
+	}
+
+	$term = get_term( $term_id, 'category' );
+	if ( ! $term || is_wp_error( $term ) ) {
+		return false;
+	}
+
+	$chain = array( $term );
+	$ancestors = get_ancestors( $term_id, 'category' );
+	foreach ( $ancestors as $ancestor_id ) {
+		$ancestor = get_term( (int) $ancestor_id, 'category' );
+		if ( $ancestor && ! is_wp_error( $ancestor ) ) {
+			$chain[] = $ancestor;
+		}
+	}
+
+	foreach ( $list as $raw ) {
+		$raw = trim( (string) $raw );
+		if ( '' === $raw ) {
+			continue;
+		}
+
+		foreach ( $chain as $node ) {
+			if ( ctype_digit( $raw ) && (int) $raw === (int) $node->term_id ) {
+				return true;
+			}
+			$slug = sanitize_title( $raw );
+			if ( $slug && $slug === (string) $node->slug ) {
+				return true;
+			}
+			if ( 0 === strcasecmp( (string) $node->name, $raw ) ) {
+				return true;
+			}
+		}
+	}
+
+	return false;
+}
+
+/**
  * Whether watermark rendering should run for the current request/post.
  *
  * @since 1.2.0
@@ -376,6 +432,15 @@ add_filter( 'post_thumbnail_html', 'kripanov_anticopia_watermark_featured', 20, 
  * @return string
  */
 function kripanov_anticopia_watermark_content( $content ) {
+	// Infinite scroll / block AJAX (Newspaper td_ajax_block) runs as admin-ajax.
+	// Skip PHP burn there to avoid fatals/timeouts; the DOM applicator handles injected HTML.
+	if ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) {
+		return $content;
+	}
+	if ( defined( 'DOING_AJAX' ) && DOING_AJAX ) {
+		return $content;
+	}
+
 	$post_id = get_the_ID();
 	if ( ! kripanov_anticopia_watermark_should_apply( $post_id ) ) {
 		return $content;
@@ -410,7 +475,13 @@ function kripanov_anticopia_watermark_content( $content ) {
 			}
 
 			if ( $burned ) {
-				return kripanov_anticopia_burn_replace_img_tag( $img, $options, 'content' );
+				try {
+					return kripanov_anticopia_burn_replace_img_tag( $img, $options, 'content' );
+				} catch ( Exception $e ) {
+					return $img;
+				} catch ( Throwable $e ) {
+					return $img;
+				}
 			}
 
 			return kripanov_anticopia_watermark_wrap_html( $img, 'content', $options );
@@ -437,6 +508,9 @@ add_filter( 'et_builder_render_layout', 'kripanov_anticopia_watermark_content', 
  * @return string
  */
 function kripanov_anticopia_elementor_widget_content( $widget_content, $widget = null ) {
+	if ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) {
+		return $widget_content;
+	}
 	if ( ! is_string( $widget_content ) || '' === $widget_content ) {
 		return $widget_content;
 	}
@@ -543,6 +617,9 @@ function kripanov_anticopia_watermark_js_config( $options ) {
 	$skip_page = false;
 	if ( is_singular() ) {
 		$skip_page = kripanov_anticopia_post_excludes_watermark( get_queried_object_id() );
+	} elseif ( is_category() ) {
+		// Category archives (e.g. Funeraria Faundez under Obituario): skip all burns on the page.
+		$skip_page = kripanov_anticopia_term_excludes_watermark( get_queried_object_id() );
 	}
 
 	return array(
@@ -560,6 +637,7 @@ function kripanov_anticopia_watermark_js_config( $options ) {
 		),
 		'skipPage'          => $skip_page,
 		'ajaxUrl'           => admin_url( 'admin-ajax.php' ),
+		'serveUrl'          => home_url( '/' ),
 	);
 }
 
@@ -601,79 +679,483 @@ function kripanov_anticopia_watermark_td_module_class( $classes, $post ) {
 add_filter( 'td_composer_module_exclusive_class', 'kripanov_anticopia_watermark_td_module_class', 20, 2 );
 
 /**
- * AJAX: return / redirect to a burned watermark copy for a media URL.
+ * Resolve the real post ID while Cloud Library / Newspaper templates render.
+ *
+ * During tdb_* blocks get_the_ID() is often the template CPT, not the article.
+ *
+ * @since 1.4.5
+ * @return int
+ */
+function kripanov_anticopia_resolve_context_post_id() {
+	global $tdb_state_single;
+
+	if ( isset( $tdb_state_single ) && is_object( $tdb_state_single ) && method_exists( $tdb_state_single, 'has_wp_query' ) && $tdb_state_single->has_wp_query() ) {
+		$query = $tdb_state_single->get_wp_query();
+		if ( is_object( $query ) && ! empty( $query->post ) && ! empty( $query->post->ID ) ) {
+			return absint( $query->post->ID );
+		}
+	}
+
+	if ( is_singular() ) {
+		$qid = absint( get_queried_object_id() );
+		if ( $qid && 'tdb_templates' !== get_post_type( $qid ) ) {
+			return $qid;
+		}
+	}
+
+	$loop_id = absint( get_the_ID() );
+	if ( $loop_id && 'tdb_templates' !== get_post_type( $loop_id ) ) {
+		return $loop_id;
+	}
+
+	return 0;
+}
+
+/**
+ * Whether burned watermark should replace this attachment as a featured image.
+ *
+ * @since 1.4.4
+ * @param int $attachment_id Attachment ID.
+ * @return bool
+ */
+function kripanov_anticopia_should_burn_featured_attachment( $attachment_id ) {
+	$attachment_id = absint( $attachment_id );
+	if ( ! $attachment_id ) {
+		return false;
+	}
+
+	if ( is_admin() && ! ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) ) {
+		return false;
+	}
+
+	// Infinite scroll AJAX: skip PHP burn (JS reapplies).
+	if ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) {
+		return false;
+	}
+
+	$options = kripanov_anticopia_get_options();
+	if ( empty( $options['enabled'] ) || empty( $options['watermark_enabled'] ) || empty( $options['watermark_burned'] ) || empty( $options['watermark_featured'] ) ) {
+		return false;
+	}
+
+	$post_id = kripanov_anticopia_resolve_context_post_id();
+	if ( ! $post_id ) {
+		return false;
+	}
+
+	if ( kripanov_anticopia_post_excludes_watermark( $post_id ) ) {
+		return false;
+	}
+
+	if ( ! empty( $options['exclude_admins'] ) && current_user_can( 'manage_options' ) ) {
+		return false;
+	}
+
+	$excluded_roles = kripanov_anticopia_parse_list( (string) $options['exclude_roles'] );
+	if ( kripanov_anticopia_user_has_excluded_role( $excluded_roles ) ) {
+		return false;
+	}
+
+	$excluded_urls = kripanov_anticopia_parse_list( (string) $options['exclude_urls'] );
+	if ( kripanov_anticopia_url_is_excluded( $excluded_urls ) ) {
+		return false;
+	}
+
+	return (int) get_post_thumbnail_id( $post_id ) === $attachment_id;
+}
+
+/**
+ * Replace featured image URL with burned copy (Newspaper/Cloud Library use wp_get_attachment_image_src).
+ *
+ * @since 1.4.4
+ * @param array|false   $image         Image data.
+ * @param int           $attachment_id Attachment ID.
+ * @param string|int[]  $size          Size.
+ * @param bool          $icon          Whether icon.
+ * @return array|false
+ */
+function kripanov_anticopia_filter_attachment_image_src( $image, $attachment_id, $size, $icon ) {
+	if ( $icon || ! is_array( $image ) || empty( $image[0] ) ) {
+		return $image;
+	}
+
+	if ( ! kripanov_anticopia_should_burn_featured_attachment( (int) $attachment_id ) ) {
+		return $image;
+	}
+
+	static $guard = false;
+	if ( $guard ) {
+		return $image;
+	}
+
+	$guard   = true;
+	$options = kripanov_anticopia_get_options();
+	try {
+		$burned = kripanov_anticopia_get_burned_attachment_url( (int) $attachment_id, $size, $options, 'featured' );
+		if ( $burned ) {
+			$image[0] = $burned;
+		}
+	} catch ( Exception $e ) {
+		// Keep original.
+	} catch ( Throwable $e ) {
+		// Keep original.
+	}
+	$guard = false;
+
+	return $image;
+}
+add_filter( 'wp_get_attachment_image_src', 'kripanov_anticopia_filter_attachment_image_src', 20, 4 );
+
+/**
+ * Disable srcset for burned featured images so the browser cannot pick an unmarked candidate.
+ *
+ * @since 1.4.4
+ * @param array|false $sources Sources.
+ * @param array       $size_array Size.
+ * @param string      $image_src Src.
+ * @param array       $image_meta Meta.
+ * @param int         $attachment_id Attachment ID.
+ * @return array|false
+ */
+function kripanov_anticopia_filter_image_srcset( $sources, $size_array, $image_src, $image_meta, $attachment_id ) {
+	if ( kripanov_anticopia_should_burn_featured_attachment( (int) $attachment_id ) ) {
+		return false;
+	}
+	return $sources;
+}
+add_filter( 'wp_calculate_image_srcset', 'kripanov_anticopia_filter_image_srcset', 20, 5 );
+
+/**
+ * Burns watermark into Cloud Library / shortcode featured image HTML on singular views.
+ *
+ * @since 1.4.3
+ * @param string $output Shortcode output.
+ * @param string $tag    Shortcode tag.
+ * @return string
+ */
+function kripanov_anticopia_shortcode_featured_burn( $output, $tag ) {
+	if ( ! is_string( $output ) || '' === $output ) {
+		return $output;
+	}
+	if ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) {
+		return $output;
+	}
+
+	$featured_tags = array(
+		'tdb_single_featured_image',
+		'tdb_single_bg_featured_image',
+	);
+	if ( ! in_array( (string) $tag, $featured_tags, true ) ) {
+		return $output;
+	}
+
+	$options = kripanov_anticopia_get_options();
+	if ( empty( $options['watermark_enabled'] ) || empty( $options['watermark_featured'] ) ) {
+		return $output;
+	}
+	if ( ! kripanov_anticopia_watermark_is_burned( $options ) ) {
+		return $output;
+	}
+
+	$post_id = get_queried_object_id();
+	if ( ! kripanov_anticopia_watermark_should_apply( $post_id ) ) {
+		return $output;
+	}
+
+	if ( false === stripos( $output, '<img' ) ) {
+		return $output;
+	}
+
+	$replaced = preg_replace_callback(
+		'/<img\b[^>]*>/i',
+		static function ( $matches ) use ( $options ) {
+			try {
+				return kripanov_anticopia_burn_replace_img_tag( $matches[0], $options, 'featured' );
+			} catch ( Exception $e ) {
+				return $matches[0];
+			} catch ( Throwable $e ) {
+				return $matches[0];
+			}
+		},
+		$output
+	);
+
+	return ( null === $replaced ) ? $output : $replaced;
+}
+add_filter( 'do_shortcode_tag', 'kripanov_anticopia_shortcode_featured_burn', 20, 2 );
+
+/**
+ * Cloud Library single templates: burn featured image after shortcodes render.
+ *
+ * tagDiv runs: add_filter( 'tdb_template_content', 'do_shortcode' ) then echoes
+ * apply_filters( 'tdb_template_content', $content ). Priority 20 runs after that.
+ *
+ * @since 1.4.5
+ * @param string $content Template HTML.
+ * @return string
+ */
+function kripanov_anticopia_filter_tdb_template_content( $content ) {
+	if ( ! is_string( $content ) || '' === $content ) {
+		return $content;
+	}
+	if ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) {
+		return $content;
+	}
+	if ( false === stripos( $content, '<img' ) ) {
+		return $content;
+	}
+
+	$options = kripanov_anticopia_get_options();
+	if ( empty( $options['watermark_enabled'] ) || empty( $options['watermark_featured'] ) ) {
+		return $content;
+	}
+	if ( ! kripanov_anticopia_watermark_is_burned( $options ) ) {
+		return $content;
+	}
+
+	$post_id = kripanov_anticopia_resolve_context_post_id();
+	if ( ! $post_id || ! kripanov_anticopia_watermark_should_apply( $post_id ) ) {
+		return $content;
+	}
+
+	$featured_id = (int) get_post_thumbnail_id( $post_id );
+	if ( ! $featured_id ) {
+		return $content;
+	}
+
+	$replaced = preg_replace_callback(
+		'/<img\b[^>]*>/i',
+		static function ( $matches ) use ( $options, $featured_id ) {
+			$html = $matches[0];
+			$aid  = 0;
+
+			if ( preg_match( '/wp-image-(\d+)/', $html, $m ) ) {
+				$aid = absint( $m[1] );
+			}
+			if ( ! $aid && preg_match( '/\ssrc=[\'"]([^\'"]+)[\'"]/i', $html, $m ) ) {
+				$aid = kripanov_anticopia_url_to_attachment_id( $m[1] );
+			}
+			if ( ! $aid || $aid !== $featured_id ) {
+				return $html;
+			}
+
+			try {
+				return kripanov_anticopia_burn_replace_img_tag( $html, $options, 'featured', $featured_id );
+			} catch ( Exception $e ) {
+				return $html;
+			} catch ( Throwable $e ) {
+				return $html;
+			}
+		},
+		$content
+	);
+
+	return is_string( $replaced ) ? $replaced : $content;
+}
+add_filter( 'tdb_template_content', 'kripanov_anticopia_filter_tdb_template_content', 20 );
+
+/**
+ * Whether a URL points at this site's uploads directory.
+ *
+ * @since 1.4.1
+ * @param string $src Absolute or site-relative URL.
+ * @return bool
+ */
+function kripanov_anticopia_url_is_local_upload( $src ) {
+	$src = (string) $src;
+	if ( '' === $src ) {
+		return false;
+	}
+
+	$upload = wp_upload_dir();
+	if ( ! empty( $upload['error'] ) ) {
+		return false;
+	}
+
+	$base = untrailingslashit( (string) $upload['baseurl'] );
+	$candidates = array(
+		$base,
+		set_url_scheme( $base, 'http' ),
+		set_url_scheme( $base, 'https' ),
+	);
+
+	foreach ( $candidates as $candidate ) {
+		if ( 0 === strpos( $src, $candidate ) ) {
+			return true;
+		}
+	}
+
+	$src_path  = (string) wp_parse_url( $src, PHP_URL_PATH );
+	$base_path = (string) wp_parse_url( $base, PHP_URL_PATH );
+	if ( $src_path && $base_path && 0 === strpos( $src_path, $base_path ) ) {
+		return true;
+	}
+
+	return false;
+}
+
+/**
+ * Normalizes a media URL to absolute form for burned watermark serving.
+ *
+ * @since 1.4.1
+ * @param string $src Raw src.
+ * @return string
+ */
+function kripanov_anticopia_normalize_media_url( $src ) {
+	$src = trim( (string) $src );
+	$src = strtok( $src, '?' );
+	if ( '' === $src ) {
+		return '';
+	}
+
+	if ( 0 === strpos( $src, '//' ) ) {
+		$src = ( is_ssl() ? 'https:' : 'http:' ) . $src;
+	} elseif ( 0 === strpos( $src, '/' ) ) {
+		$src = home_url( $src );
+	}
+
+	return esc_url_raw( $src );
+}
+
+/**
+ * Maps an uploads URL to an absolute filesystem path.
+ *
+ * @since 1.4.1
+ * @param string $src Absolute uploads URL.
+ * @return string Empty on failure.
+ */
+function kripanov_anticopia_uploads_url_to_path( $src ) {
+	$upload = wp_upload_dir();
+	$src    = strtok( (string) $src, '?' );
+	$base   = untrailingslashit( (string) $upload['baseurl'] );
+	$dir    = untrailingslashit( (string) $upload['basedir'] );
+
+	$replacements = array(
+		$base,
+		set_url_scheme( $base, 'http' ),
+		set_url_scheme( $base, 'https' ),
+	);
+
+	$path = $src;
+	foreach ( $replacements as $candidate ) {
+		if ( 0 === strpos( $src, $candidate ) ) {
+			$path = $dir . substr( $src, strlen( $candidate ) );
+			break;
+		}
+	}
+
+	// Relative /wp-content/uploads/... path.
+	$base_path = (string) wp_parse_url( $base, PHP_URL_PATH );
+	$src_path  = (string) wp_parse_url( $src, PHP_URL_PATH );
+	if ( $base_path && $src_path && 0 === strpos( $src_path, $base_path ) ) {
+		$path = $dir . substr( $src_path, strlen( $base_path ) );
+	}
+
+	$path = wp_normalize_path( $path );
+	return is_readable( $path ) ? $path : '';
+}
+
+/**
+ * Builds (or returns cached) burned watermark public URL for a media src.
+ *
+ * @since 1.4.1
+ * @param string               $src     Media URL.
+ * @param array<string, mixed> $options Options.
+ * @param string               $ctx     featured|content.
+ * @return string Empty on failure.
+ */
+function kripanov_anticopia_resolve_burned_url( $src, $options, $ctx ) {
+	$src = kripanov_anticopia_normalize_media_url( $src );
+	if ( '' === $src || ! kripanov_anticopia_url_is_local_upload( $src ) ) {
+		return '';
+	}
+
+	$attachment_id = kripanov_anticopia_url_to_attachment_id( $src );
+	if ( $attachment_id ) {
+		$size = 'full';
+		if ( preg_match( '/-(\d+)x(\d+)(?=\.[a-z]{3,4})/i', $src, $sm ) ) {
+			$size = array( (int) $sm[1], (int) $sm[2] );
+		}
+		return (string) kripanov_anticopia_get_burned_attachment_url( $attachment_id, $size, $options, $ctx );
+	}
+
+	$path = kripanov_anticopia_uploads_url_to_path( $src );
+	if ( '' === $path ) {
+		return '';
+	}
+
+	$hint = 'url-' . substr( md5( $src ), 0, 12 );
+	$dest = kripanov_anticopia_ensure_burned_file( $path, $options, $ctx, $hint );
+	if ( is_wp_error( $dest ) || ! $dest ) {
+		return '';
+	}
+
+	$cache_key = kripanov_anticopia_watermark_cache_key( $options, $ctx );
+	return kripanov_anticopia_watermark_cache_url( $cache_key, basename( $dest ) );
+}
+
+/**
+ * Serves a burned watermark image (frontend query or admin-ajax).
+ *
+ * Important: must NOT call kripanov_anticopia_should_apply() on admin-ajax
+ * because is_admin() is true there and would always 403.
  *
  * @since 1.3.2
  * @return void
  */
-function kripanov_anticopia_ajax_watermark() {
-	if ( ! kripanov_anticopia_should_apply() ) {
-		status_header( 403 );
-		exit;
-	}
-
+function kripanov_anticopia_serve_burned_watermark() {
 	$options = kripanov_anticopia_get_options();
-	if ( empty( $options['watermark_enabled'] ) || empty( $options['watermark_burned'] ) ) {
+	if ( empty( $options['enabled'] ) || empty( $options['watermark_enabled'] ) || empty( $options['watermark_burned'] ) ) {
 		status_header( 404 );
 		exit;
 	}
 
-	$src = isset( $_GET['src'] ) ? esc_url_raw( wp_unslash( (string) $_GET['src'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	$src = isset( $_GET['src'] ) ? rawurldecode( wp_unslash( (string) $_GET['src'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 	$ctx = isset( $_GET['ctx'] ) ? sanitize_key( wp_unslash( (string) $_GET['ctx'] ) ) : 'content'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 	if ( ! in_array( $ctx, array( 'featured', 'content' ), true ) ) {
 		$ctx = 'content';
 	}
 
+	$src = kripanov_anticopia_normalize_media_url( $src );
 	if ( '' === $src ) {
 		status_header( 400 );
 		exit;
 	}
 
-	$upload = wp_upload_dir();
-	$base   = trailingslashit( (string) $upload['baseurl'] );
-	if ( 0 !== strpos( $src, $base ) && 0 !== strpos( $src, set_url_scheme( $base, 'http' ) ) && 0 !== strpos( $src, set_url_scheme( $base, 'https' ) ) ) {
-		status_header( 403 );
-		exit;
-	}
-
-	$attachment_id = kripanov_anticopia_url_to_attachment_id( $src );
-	if ( ! $attachment_id ) {
-		// Fallback: burn from filesystem path mapped from uploads URL.
-		$path = str_replace(
-			array( $upload['baseurl'], set_url_scheme( $upload['baseurl'], 'http' ), set_url_scheme( $upload['baseurl'], 'https' ) ),
-			$upload['basedir'],
-			strtok( $src, '?' )
-		);
-		$path = wp_normalize_path( $path );
-		if ( ! is_readable( $path ) ) {
-			status_header( 404 );
-			exit;
-		}
-		$hint = 'url-' . substr( md5( $src ), 0, 12 );
-		$dest = kripanov_anticopia_ensure_burned_file( $path, $options, $ctx, $hint );
-		if ( is_wp_error( $dest ) ) {
-			status_header( 500 );
-			exit;
-		}
-		$cache_key = kripanov_anticopia_watermark_cache_key( $options, $ctx );
-		$wm_url    = kripanov_anticopia_watermark_cache_url( $cache_key, basename( $dest ) );
-		wp_safe_redirect( $wm_url, 302 );
-		exit;
-	}
-
-	$size = 'full';
-	if ( preg_match( '/-(\d+)x(\d+)(?=\.[a-z]{3,4})/i', $src, $sm ) ) {
-		$size = array( (int) $sm[1], (int) $sm[2] );
-	}
-
-	$wm_url = kripanov_anticopia_get_burned_attachment_url( $attachment_id, $size, $options, $ctx );
+	$wm_url = kripanov_anticopia_resolve_burned_url( $src, $options, $ctx );
 	if ( ! $wm_url ) {
-		status_header( 500 );
+		// Keep site usable if burn fails (missing GD/font, bad path, etc.).
+		wp_safe_redirect( $src, 302 );
 		exit;
 	}
 
 	wp_safe_redirect( $wm_url, 302 );
 	exit;
 }
+
+/**
+ * AJAX aliases (kept for compatibility).
+ *
+ * @since 1.3.2
+ * @return void
+ */
+function kripanov_anticopia_ajax_watermark() {
+	kripanov_anticopia_serve_burned_watermark();
+}
 add_action( 'wp_ajax_kripanov_anticopia_wm', 'kripanov_anticopia_ajax_watermark' );
 add_action( 'wp_ajax_nopriv_kripanov_anticopia_wm', 'kripanov_anticopia_ajax_watermark' );
+
+/**
+ * Frontend endpoint: /?kripanov_wm=1&src=...&ctx=featured
+ * Avoids admin-ajax is_admin() issues and works with page caches better when uncached.
+ *
+ * @since 1.4.1
+ * @return void
+ */
+function kripanov_anticopia_template_watermark() {
+	if ( empty( $_GET['kripanov_wm'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		return;
+	}
+	kripanov_anticopia_serve_burned_watermark();
+}
+add_action( 'template_redirect', 'kripanov_anticopia_template_watermark', 0 );

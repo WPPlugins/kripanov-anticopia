@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Kripanov Anticopia
  * Description:       Anti-copy protection for WordPress. Disables right-click, shortcuts, selection, image dragging, mobile long-press and DevTools. Optional overlay/burned watermarks compatible with Gutenberg, Elementor, Divi and Newspaper.
- * Version:           1.4.0
+ * Version:           1.4.9
  * Requires at least: 6.3
  * Tested up to:      7.1
  * Requires PHP:      7.4
@@ -31,7 +31,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'KRIPANOV_ANTICOPIA_VERSION', '1.4.0' );
+define( 'KRIPANOV_ANTICOPIA_VERSION', '1.4.9' );
 define( 'KRIPANOV_ANTICOPIA_FILE', __FILE__ );
 define( 'KRIPANOV_ANTICOPIA_DIR', plugin_dir_path( __FILE__ ) );
 define( 'KRIPANOV_ANTICOPIA_URL', plugin_dir_url( __FILE__ ) );
@@ -90,7 +90,14 @@ function kripanov_anticopia_get_options() {
 	if ( ! is_array( $saved ) ) {
 		$saved = array();
 	}
-	return wp_parse_args( $saved, kripanov_anticopia_default_options() );
+	$options = wp_parse_args( $saved, kripanov_anticopia_default_options() );
+
+	// Overlay and Burned cannot both be active.
+	if ( ! empty( $options['watermark_burned'] ) && ! empty( $options['watermark_overlay'] ) ) {
+		$options['watermark_overlay'] = 0;
+	}
+
+	return $options;
 }
 
 /**
@@ -376,6 +383,15 @@ function kripanov_anticopia_body_class( $classes ) {
 	}
 	if ( ! empty( $options['disable_print'] ) ) {
 		$classes[] = 'anticopia-no-print';
+	}
+
+	// Skip watermark burns on excluded category archives / singles.
+	if ( function_exists( 'kripanov_anticopia_post_excludes_watermark' ) ) {
+		if ( is_singular() && kripanov_anticopia_post_excludes_watermark( get_queried_object_id() ) ) {
+			$classes[] = 'anticopia-wm-skip-page';
+		} elseif ( is_category() && function_exists( 'kripanov_anticopia_term_excludes_watermark' ) && kripanov_anticopia_term_excludes_watermark( get_queried_object_id() ) ) {
+			$classes[] = 'anticopia-wm-skip-page';
+		}
 	}
 
 	return $classes;

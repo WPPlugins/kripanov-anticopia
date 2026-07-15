@@ -3,7 +3,7 @@ Contributors: kripanov
 Tags: anti-copy, copy-protection, right-click, devtools, anti-scraping
 Requires at least: 6.3
 Tested up to: 7.1
-Stable tag: 1.4.0
+Stable tag: 1.4.9
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -84,6 +84,37 @@ Yes. From **Settings > Anticopia** you can edit the toast text and the clipboard
 3. Granular options to enable or disable each type of protection.
 
 == Changelog ==
+
+= 1.4.9 =
+* Admin: when Enable protection is off, all Protections toggles are disabled until it is turned on.
+
+= 1.4.8 =
+* Admin: when Enable watermark is off, all watermark options are disabled until it is turned on.
+
+= 1.4.7 =
+* Overlay and Burned watermark modes are mutually exclusive in settings (UI + save). Only one can be active at a time.
+
+= 1.4.6 =
+* Fix: excluded categories (e.g. Obituario / Funeraria Faundez) were still getting burned thumbs — JS ignored `.anticopia-wm-skip` on module cards, and category archives never set `skipPage`.
+
+= 1.4.5 =
+* Fix: single featured burn in Newspaper/Cloud Library — resolve the real post ID (not the `tdb_templates` CPT) and stop skipping thumbs nested in `<header>`.
+* Fix: strip `srcset` before swapping burned URLs so the browser cannot keep the unmarked image.
+
+= 1.4.4 =
+* Fix: burned watermark now applies to the single-post featured image in Newspaper/Cloud Library (hooks `wp_get_attachment_image_src` and disables competing `srcset`).
+
+= 1.4.3 =
+* Fix: burn watermark on Newspaper Cloud Library single featured image (`.tdb_single_featured_image`).
+* Fix: skip PHP burn during AJAX infinite scroll (`td_ajax_block`); DOM applicator re-runs after Newspaper ajaxComplete.
+
+= 1.4.2 =
+* Fix: critical error when burning watermarks on images with incomplete attachment metadata (`Illegal string offset 'large'`).
+
+= 1.4.1 =
+* Fix: burned-only mode blanked featured images (admin-ajax returned 403 because `is_admin()` is true there).
+* Burned images are served via frontend `?kripanov_wm=1` and fall back to the original photo if burn fails.
+* JS preloads burned URLs before swapping so thumbs never disappear.
 
 = 1.4.0 =
 * Watermark compatibility expanded for Gutenberg, Elementor (Theme Builder / Loop Grid) and Divi, in addition to Newspaper/tagDiv.

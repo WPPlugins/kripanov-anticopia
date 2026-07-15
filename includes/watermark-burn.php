@@ -417,32 +417,42 @@ function kripanov_anticopia_get_burned_attachment_url( $attachment_id, $size, $o
 	}
 
 	$path = get_attached_file( $attachment_id );
-	if ( ! $path ) {
+	if ( ! $path || ! is_string( $path ) ) {
 		return '';
 	}
 
 	$meta = wp_get_attachment_metadata( $attachment_id );
+	if ( ! is_array( $meta ) ) {
+		$meta = array();
+	}
+
 	$src_path = $path;
 	$hint     = $attachment_id . '-full';
 
-	if ( 'full' !== $size && is_array( $meta ) && ! empty( $meta['sizes'][ $size ]['file'] ) ) {
-		$src_path = path_join( dirname( $path ), $meta['sizes'][ $size ]['file'] );
-		$hint     = $attachment_id . '-' . $size;
-		if ( ! empty( $meta['sizes'][ $size ]['width'] ) && ! empty( $meta['sizes'][ $size ]['height'] ) ) {
-			$hint .= '-' . (int) $meta['sizes'][ $size ]['width'] . 'x' . (int) $meta['sizes'][ $size ]['height'];
-		}
-	} elseif ( is_array( $size ) && isset( $size[0], $size[1] ) ) {
+	// Named size first must be a string; array sizes are width/height pairs.
+	if ( is_array( $size ) && isset( $size[0], $size[1] ) ) {
 		$img = image_get_intermediate_size( $attachment_id, $size );
-		if ( ! empty( $img['path'] ) ) {
-			$src_path = $img['path'];
-			$hint     = $attachment_id . '-' . (int) $size[0] . 'x' . (int) $size[1];
-		} elseif ( ! empty( $img['file'] ) ) {
-			$src_path = path_join( dirname( $path ), $img['file'] );
-			$hint     = $attachment_id . '-' . (int) $size[0] . 'x' . (int) $size[1];
+		if ( is_array( $img ) ) {
+			if ( ! empty( $img['path'] ) && is_string( $img['path'] ) ) {
+				$src_path = $img['path'];
+				$hint     = $attachment_id . '-' . (int) $size[0] . 'x' . (int) $size[1];
+			} elseif ( ! empty( $img['file'] ) && is_string( $img['file'] ) ) {
+				$src_path = path_join( dirname( $path ), $img['file'] );
+				$hint     = $attachment_id . '-' . (int) $size[0] . 'x' . (int) $size[1];
+			}
+		}
+	} elseif ( is_string( $size ) && 'full' !== $size && '' !== $size ) {
+		$sizes = ( isset( $meta['sizes'] ) && is_array( $meta['sizes'] ) ) ? $meta['sizes'] : array();
+		if ( isset( $sizes[ $size ] ) && is_array( $sizes[ $size ] ) && ! empty( $sizes[ $size ]['file'] ) && is_string( $sizes[ $size ]['file'] ) ) {
+			$src_path = path_join( dirname( $path ), $sizes[ $size ]['file'] );
+			$hint     = $attachment_id . '-' . sanitize_key( $size );
+			if ( ! empty( $sizes[ $size ]['width'] ) && ! empty( $sizes[ $size ]['height'] ) ) {
+				$hint .= '-' . (int) $sizes[ $size ]['width'] . 'x' . (int) $sizes[ $size ]['height'];
+			}
 		}
 	}
 
-	if ( ! is_readable( $src_path ) ) {
+	if ( ! is_string( $src_path ) || ! is_readable( $src_path ) ) {
 		$src_path = $path;
 		$hint     = $attachment_id . '-full';
 	}
@@ -493,66 +503,71 @@ function kripanov_anticopia_url_to_attachment_id( $url ) {
  * @return string
  */
 function kripanov_anticopia_burn_replace_img_tag( $img_html, $options, $context, $forced_id = 0 ) {
-	$attachment_id = absint( $forced_id );
+	try {
+		$attachment_id = absint( $forced_id );
 
-	if ( ! $attachment_id && preg_match( '/wp-image-(\d+)/', $img_html, $m ) ) {
-		$attachment_id = absint( $m[1] );
-	}
-
-	if ( ! $attachment_id && preg_match( '/\ssrc=[\'"]([^\'"]+)[\'"]/i', $img_html, $m ) ) {
-		$attachment_id = kripanov_anticopia_url_to_attachment_id( $m[1] );
-	}
-
-	if ( ! $attachment_id ) {
-		return $img_html;
-	}
-
-	// Replace src.
-	if ( preg_match( '/\ssrc=[\'"]([^\'"]+)[\'"]/i', $img_html, $m ) ) {
-		$orig_src = $m[1];
-		$size     = 'full';
-
-		if ( preg_match( '/-(\d+)x(\d+)(?=\.[a-z]{3,4})/i', $orig_src, $sm ) ) {
-			// Prefer matching intermediate by dimensions via metadata.
-			$size = array( (int) $sm[1], (int) $sm[2] );
+		if ( ! $attachment_id && preg_match( '/wp-image-(\d+)/', $img_html, $m ) ) {
+			$attachment_id = absint( $m[1] );
 		}
 
-		$new_src = kripanov_anticopia_get_burned_attachment_url( $attachment_id, $size, $options, $context );
-		if ( $new_src ) {
-			$img_html = str_replace( $orig_src, $new_src, $img_html );
+		if ( ! $attachment_id && preg_match( '/\ssrc=[\'"]([^\'"]+)[\'"]/i', $img_html, $m ) ) {
+			$attachment_id = kripanov_anticopia_url_to_attachment_id( $m[1] );
 		}
-	}
 
-	// Replace each srcset candidate.
-	if ( preg_match( '/\ssrcset=[\'"]([^\'"]+)[\'"]/i', $img_html, $m ) ) {
-		$srcset     = $m[1];
-		$parts      = array_map( 'trim', explode( ',', $srcset ) );
-		$new_parts  = array();
+		if ( ! $attachment_id ) {
+			return $img_html;
+		}
 
-		foreach ( $parts as $part ) {
-			if ( '' === $part ) {
-				continue;
-			}
-			$bits = preg_split( '/\s+/', $part );
-			$url  = $bits[0];
-			$desc = isset( $bits[1] ) ? $bits[1] : '';
-			$size = 'full';
-			if ( preg_match( '/-(\d+)x(\d+)(?=\.[a-z]{3,4})/i', $url, $sm ) ) {
+		// Replace src.
+		if ( preg_match( '/\ssrc=[\'"]([^\'"]+)[\'"]/i', $img_html, $m ) ) {
+			$orig_src = $m[1];
+			$size     = 'full';
+
+			if ( preg_match( '/-(\d+)x(\d+)(?=\.[a-z]{3,4})/i', $orig_src, $sm ) ) {
 				$size = array( (int) $sm[1], (int) $sm[2] );
 			}
-			$new_url = kripanov_anticopia_get_burned_attachment_url( $attachment_id, $size, $options, $context );
-			$new_parts[] = ( $new_url ? $new_url : $url ) . ( $desc ? ' ' . $desc : '' );
+
+			$new_src = kripanov_anticopia_get_burned_attachment_url( $attachment_id, $size, $options, $context );
+			if ( $new_src ) {
+				$img_html = str_replace( $orig_src, $new_src, $img_html );
+			}
 		}
 
-		if ( $new_parts ) {
-			$img_html = preg_replace(
-				'/\ssrcset=[\'"][^\'"]+[\'"]/i',
-				' srcset="' . esc_attr( implode( ', ', $new_parts ) ) . '"',
-				$img_html,
-				1
-			);
+		// Replace each srcset candidate.
+		if ( preg_match( '/\ssrcset=[\'"]([^\'"]+)[\'"]/i', $img_html, $m ) ) {
+			$srcset    = $m[1];
+			$parts     = array_map( 'trim', explode( ',', $srcset ) );
+			$new_parts = array();
+
+			foreach ( $parts as $part ) {
+				if ( '' === $part ) {
+					continue;
+				}
+				$bits = preg_split( '/\s+/', $part );
+				$url  = $bits[0];
+				$desc = isset( $bits[1] ) ? $bits[1] : '';
+				$size = 'full';
+				if ( preg_match( '/-(\d+)x(\d+)(?=\.[a-z]{3,4})/i', $url, $sm ) ) {
+					$size = array( (int) $sm[1], (int) $sm[2] );
+				}
+				$new_url     = kripanov_anticopia_get_burned_attachment_url( $attachment_id, $size, $options, $context );
+				$new_parts[] = ( $new_url ? $new_url : $url ) . ( $desc ? ' ' . $desc : '' );
+			}
+
+			if ( $new_parts ) {
+				$img_html = preg_replace(
+					'/\ssrcset=[\'"][^\'"]+[\'"]/i',
+					' srcset="' . esc_attr( implode( ', ', $new_parts ) ) . '"',
+					$img_html,
+					1
+				);
+			}
 		}
+
+		return $img_html;
+	} catch ( Exception $e ) {
+		return $img_html;
+	} catch ( Throwable $e ) {
+		return $img_html;
 	}
-
-	return $img_html;
 }

@@ -347,6 +347,22 @@
 	background: var(--ka-accent-soft);
 }
 
+/* Gated controls (Enable protection / Enable watermark) */
+.ka-gated-deps.is-disabled,
+.ka-wm-deps.is-disabled {
+	opacity: 0.45;
+	pointer-events: none;
+	user-select: none;
+	filter: grayscale(0.15);
+}
+
+.ka-gated-deps.is-disabled .ka-toggle,
+.ka-gated-deps.is-disabled .ka-field,
+.ka-wm-deps.is-disabled .ka-toggle,
+.ka-wm-deps.is-disabled .ka-field {
+	cursor: not-allowed;
+}
+
 /* Field rows */
 .ka-field {
 	padding: 14px 12px;

@@ -45,6 +45,14 @@ function kripanov_anticopia_admin_assets( $hook_suffix ) {
 		array(),
 		KRIPANOV_ANTICOPIA_VERSION
 	);
+
+	wp_enqueue_script(
+		'kripanov-anticopia-admin',
+		KRIPANOV_ANTICOPIA_URL . 'assets/js/admin.js',
+		array(),
+		KRIPANOV_ANTICOPIA_VERSION,
+		true
+	);
 }
 add_action( 'admin_enqueue_scripts', 'kripanov_anticopia_admin_assets' );
 
@@ -107,6 +115,12 @@ function kripanov_anticopia_sanitize_options( $input ) {
 
 	foreach ( $checkboxes as $key ) {
 		$output[ $key ] = ( isset( $input[ $key ] ) && $input[ $key ] ) ? 1 : 0;
+	}
+
+	// Overlay and Burned are mutually exclusive (never both active).
+	if ( ! empty( $output['watermark_burned'] ) && ! empty( $output['watermark_overlay'] ) ) {
+		// Prefer the mode the user just turned on; if both posted, prefer burned.
+		$output['watermark_overlay'] = 0;
 	}
 
 	$output['custom_message'] = isset( $input['custom_message'] )
@@ -326,7 +340,7 @@ function kripanov_anticopia_render_settings_page() {
 					kripanov_anticopia_render_toggle(
 						'enabled',
 						__( 'Enable protection', 'kripanov-anticopia' ),
-						__( 'Turn anti-copy protection on for the public site.', 'kripanov-anticopia' ),
+						__( 'Turn anti-copy protection on for the public site. Required to use the Protections options below.', 'kripanov-anticopia' ),
 						$options
 					);
 					kripanov_anticopia_render_toggle(
@@ -351,7 +365,7 @@ function kripanov_anticopia_render_settings_page() {
 					<?php
 					kripanov_anticopia_card_open(
 						__( 'Protections', 'kripanov-anticopia' ),
-						__( 'Choose which copy, inspect and media actions to block.', 'kripanov-anticopia' ),
+						__( 'Choose which copy, inspect and media actions to block. Available when Enable protection is on.', 'kripanov-anticopia' ),
 						sprintf(
 							/* translators: %d: number of active protections */
 							__( '%d active', 'kripanov-anticopia' ),
@@ -359,6 +373,7 @@ function kripanov_anticopia_render_settings_page() {
 						)
 					);
 					?>
+					<div class="ka-gated-deps" id="kripanov-anticopia-protect-deps" data-master="kripanov_anticopia_enabled">
 					<div class="ka-toggle-grid">
 						<?php
 						kripanov_anticopia_render_toggle( 'disable_rightclick', __( 'Right-click', 'kripanov-anticopia' ), __( 'Disable the context menu.', 'kripanov-anticopia' ), $options );
@@ -375,17 +390,21 @@ function kripanov_anticopia_render_settings_page() {
 						kripanov_anticopia_render_toggle( 'disable_print', __( 'Printing', 'kripanov-anticopia' ), __( 'Block Ctrl/Cmd+P and hide print output.', 'kripanov-anticopia' ), $options );
 						?>
 					</div>
+					</div><!-- .ka-gated-deps -->
 					<?php kripanov_anticopia_card_close(); ?>
 
 					<?php
 					kripanov_anticopia_card_open(
 						__( 'Image watermark', 'kripanov-anticopia' ),
-						__( 'Overlay: CSS layer. Burned: stamped cached copies. Compatible with Gutenberg, Elementor, Divi and Newspaper. If both modes are on, burned is used.', 'kripanov-anticopia' ),
+						__( 'Choose Overlay (CSS) or Burned (file). Only one mode can be active. Compatible with Gutenberg, Elementor, Divi and Newspaper.', 'kripanov-anticopia' ),
 						$wm_mode
 					);
-					kripanov_anticopia_render_toggle( 'watermark_enabled', __( 'Enable watermark', 'kripanov-anticopia' ), __( 'Master switch for image watermarks.', 'kripanov-anticopia' ), $options );
-					kripanov_anticopia_render_toggle( 'watermark_overlay', __( 'Overlay mode (CSS)', 'kripanov-anticopia' ), __( 'Show a text overlay on images in the browser.', 'kripanov-anticopia' ), $options );
-					kripanov_anticopia_render_toggle( 'watermark_burned', __( 'Burned mode (file)', 'kripanov-anticopia' ), __( 'Stamp watermark into cached copies (Imagick/GD).', 'kripanov-anticopia' ), $options );
+					kripanov_anticopia_render_toggle( 'watermark_enabled', __( 'Enable watermark', 'kripanov-anticopia' ), __( 'Master switch for image watermarks. Turn on to configure the options below.', 'kripanov-anticopia' ), $options );
+					?>
+					<div class="ka-gated-deps ka-wm-deps" id="kripanov-anticopia-wm-deps" data-master="kripanov_anticopia_watermark_enabled">
+					<?php
+					kripanov_anticopia_render_toggle( 'watermark_overlay', __( 'Overlay mode (CSS)', 'kripanov-anticopia' ), __( 'Show a text overlay on images in the browser. Disables Burned mode.', 'kripanov-anticopia' ), $options );
+					kripanov_anticopia_render_toggle( 'watermark_burned', __( 'Burned mode (file)', 'kripanov-anticopia' ), __( 'Stamp watermark into cached copies (Imagick/GD). Disables Overlay mode.', 'kripanov-anticopia' ), $options );
 					kripanov_anticopia_render_toggle( 'watermark_featured', __( 'Featured image', 'kripanov-anticopia' ), __( 'Apply to the post/page featured image.', 'kripanov-anticopia' ), $options );
 					kripanov_anticopia_render_toggle( 'watermark_content', __( 'Post content images', 'kripanov-anticopia' ), __( 'Apply to images inside post content.', 'kripanov-anticopia' ), $options );
 					?>
@@ -454,6 +473,7 @@ function kripanov_anticopia_render_settings_page() {
 							</select>
 						</div>
 					</div>
+					</div><!-- .ka-wm-deps -->
 					<?php kripanov_anticopia_card_close(); ?>
 
 					<?php

@@ -2,8 +2,8 @@
 Contributors: kripanov
 Tags: anti-copy, copy-protection, right-click, devtools, anti-scraping
 Requires at least: 6.3
-Tested up to: 7.0
-Stable tag: 1.1.1
+Tested up to: 7.1
+Stable tag: 1.4.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -27,6 +27,9 @@ In addition to the common copy methods, the anti-copy protection also blocks ins
 * Basic detection of DevTools being open.
 * Prevent image dragging and add extra figure overlays.
 * Block mobile long-press / callout gestures.
+* Optional text watermark on featured images and post content images (overlay and/or burned file, position, opacity, size).
+* Watermarks compatible with Gutenberg, Elementor, Divi and Newspaper/tagDiv (current and older builder versions).
+* Exclude watermark by category or subcategory.
 * Block printing (`Ctrl/Cmd+P`) and hide content on print.
 * Early inline guard in `<head>` to reduce the unprotected load window.
 * Customizable notice message shown when a copy attempt is made.
@@ -81,6 +84,30 @@ Yes. From **Settings > Anticopia** you can edit the toast text and the clipboard
 3. Granular options to enable or disable each type of protection.
 
 == Changelog ==
+
+= 1.4.0 =
+* Watermark compatibility expanded for Gutenberg, Elementor (Theme Builder / Loop Grid) and Divi, in addition to Newspaper/tagDiv.
+* DOM applicator uses host overlays (no layout-breaking wraps) and re-runs on Elementor/Divi frontend init events.
+* Server-side hooks: `elementor/frontend/the_content`, `elementor/widget/render_content`, `et_builder_render_layout`.
+
+= 1.3.3 =
+* Fix: Newspaper category modules show featured image again (watermark overlays the thumb without wrapping `.entry-thumb` / `td-thumb-css`).
+
+= 1.3.2 =
+* Fix: watermarks now work with Newspaper / tagDiv (featured `.entry-thumb` and in-post images) via a DOM applicator.
+* Burned mode: AJAX helper rewrites image URLs for themes that bypass `post_thumbnail_html`.
+
+= 1.3.1 =
+* Redesigned settings screen: modern cards, teal status hero, toggle switches and sticky save sidebar.
+
+= 1.3.0 =
+* New: burn watermark into cached image copies (originals untouched) so Save image / direct URL keep the mark.
+* Overlay mode and burned mode as separate options (if both are on, burned is used).
+* Exclude watermark by category / subcategory (slug, name or ID), e.g. `obituario`. Excluding a parent also skips its children.
+
+= 1.2.0 =
+* New: text watermark for featured images and post content images.
+* Watermark options: enable per target, custom text, transparency, size and position (featured / content separately).
 
 = 1.1.1 =
 * Fix: YouTube/Vimeo and other video embeds are clickable again on mobile (figure image overlay no longer covers iframes).

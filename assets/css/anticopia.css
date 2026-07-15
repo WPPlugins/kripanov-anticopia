@@ -140,3 +140,160 @@ body.anticopia-no-touchcallout .wp-block-embed * {
     opacity: 1;
     transform: translate(-50%, 0);
 }
+
+/* Text watermark overlay on images. */
+.anticopia-wm {
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
+    vertical-align: middle;
+    line-height: 0;
+}
+
+.wp-block-image .anticopia-wm,
+.wp-block-image figure .anticopia-wm,
+figure.wp-block-image .anticopia-wm,
+.entry-content .anticopia-wm,
+.post-thumbnail .anticopia-wm {
+    display: block;
+    width: 100%;
+}
+
+.anticopia-wm img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+
+.anticopia-wm__label {
+    position: absolute;
+    z-index: 5;
+    max-width: 90%;
+    padding: 0.15em 0.4em;
+    margin: 0;
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: var(--anticopia-wm-size, 16px);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: 0.02em;
+    text-align: center;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75), 0 0 8px rgba(0, 0, 0, 0.35);
+    opacity: var(--anticopia-wm-opacity, 0.35);
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.anticopia-wm--top-left .anticopia-wm__label {
+    top: 6%;
+    left: 5%;
+    transform: none;
+}
+
+.anticopia-wm--top-right .anticopia-wm__label {
+    top: 6%;
+    right: 5%;
+    left: auto;
+    transform: none;
+}
+
+.anticopia-wm--bottom-left .anticopia-wm__label {
+    bottom: 6%;
+    left: 5%;
+    transform: none;
+}
+
+.anticopia-wm--bottom-right .anticopia-wm__label {
+    bottom: 6%;
+    right: 5%;
+    left: auto;
+    transform: none;
+}
+
+.anticopia-wm--center .anticopia-wm__label {
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+}
+
+/* Keep watermark above soft figure protection overlays. */
+body.anticopia-protect-images .anticopia-wm {
+    position: relative;
+    z-index: 3;
+}
+
+/*
+ * Host overlay mode (Newspaper / tagDiv):
+ * label is appended to .td-module-thumb without wrapping .entry-thumb.
+ */
+.anticopia-wm-host {
+    position: relative !important;
+}
+
+.anticopia-wm-host > .anticopia-wm__label {
+    z-index: 6;
+}
+
+/* Position variants work on host the same as on .anticopia-wm */
+.anticopia-wm-host.anticopia-wm--top-left > .anticopia-wm__label {
+    top: 6%;
+    left: 5%;
+    transform: none;
+}
+
+.anticopia-wm-host.anticopia-wm--top-right > .anticopia-wm__label {
+    top: 6%;
+    right: 5%;
+    left: auto;
+    transform: none;
+}
+
+.anticopia-wm-host.anticopia-wm--bottom-left > .anticopia-wm__label {
+    bottom: 6%;
+    left: 5%;
+    transform: none;
+}
+
+.anticopia-wm-host.anticopia-wm--bottom-right > .anticopia-wm__label {
+    bottom: 6%;
+    right: 5%;
+    left: auto;
+    transform: none;
+}
+
+.anticopia-wm-host.anticopia-wm--center > .anticopia-wm__label {
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+}
+
+/* Do not let protect-images figure::after cover module thumbs. */
+body.anticopia-protect-images .td-module-thumb::after,
+body.anticopia-protect-images .td-post-featured-image::after {
+    display: none !important;
+}
+
+/* Builder hosts: Elementor / Divi / Gutenberg */
+.elementor-widget-theme-post-featured-image.anticopia-wm-host,
+.elementor-post__thumbnail.anticopia-wm-host,
+.elementor-image.anticopia-wm-host,
+.et_pb_image_wrap.anticopia-wm-host,
+.et_pb_image.anticopia-wm-host,
+.wp-block-post-featured-image.anticopia-wm-host,
+.wp-block-image.anticopia-wm-host,
+figure.wp-block-image.anticopia-wm-host {
+    position: relative !important;
+}
+
+.elementor-widget-theme-post-featured-image .anticopia-wm__label,
+.elementor-post__thumbnail .anticopia-wm__label,
+.elementor-image .anticopia-wm__label,
+.et_pb_image_wrap .anticopia-wm__label,
+.wp-block-post-featured-image .anticopia-wm__label,
+.wp-block-image .anticopia-wm__label {
+    z-index: 6;
+}

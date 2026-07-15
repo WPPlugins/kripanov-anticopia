@@ -1,10 +1,10 @@
 <?php
 /**
  * Plugin Name:       Kripanov Anticopia
- * Description:       Anti-copy protection for WordPress. Disables right-click, keyboard shortcuts (copy, paste, cut, save, print), content selection, image dragging, mobile long-press and inspection tools (DevTools) to prevent content theft and web scraping.
- * Version:           1.1.1
+ * Description:       Anti-copy protection for WordPress. Disables right-click, shortcuts, selection, image dragging, mobile long-press and DevTools. Optional overlay/burned watermarks compatible with Gutenberg, Elementor, Divi and Newspaper.
+ * Version:           1.4.0
  * Requires at least: 6.3
- * Tested up to:      7.0
+ * Tested up to:      7.1
  * Requires PHP:      7.4
  * Author:            Kripanov
  * License:           GPL-2.0-or-later
@@ -31,7 +31,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'KRIPANOV_ANTICOPIA_VERSION', '1.1.1' );
+define( 'KRIPANOV_ANTICOPIA_VERSION', '1.4.0' );
 define( 'KRIPANOV_ANTICOPIA_FILE', __FILE__ );
 define( 'KRIPANOV_ANTICOPIA_DIR', plugin_dir_path( __FILE__ ) );
 define( 'KRIPANOV_ANTICOPIA_URL', plugin_dir_url( __FILE__ ) );
@@ -58,13 +58,24 @@ function kripanov_anticopia_default_options() {
 		'disable_print'           => 1,
 		'empty_clipboard'         => 1,
 		'disable_mobile_gestures' => 1,
-		'protect_images'          => 1,
-		'exclude_admins'          => 1,
-		'exclude_roles'           => '',
-		'exclude_urls'            => '',
-		'show_message'            => 1,
-		'custom_message'          => __( 'Protected content. Copying is not allowed.', 'kripanov-anticopia' ),
-		'clipboard_text'          => __( 'Protected content. Copying is not allowed.', 'kripanov-anticopia' ),
+		'protect_images'               => 1,
+		'watermark_enabled'            => 0,
+		'watermark_overlay'            => 1,
+		'watermark_burned'             => 0,
+		'watermark_featured'           => 1,
+		'watermark_content'            => 1,
+		'watermark_text'               => '',
+		'watermark_opacity'            => 35,
+		'watermark_size'               => 'medium',
+		'watermark_position_featured'  => 'bottom-right',
+		'watermark_position_content'   => 'bottom-right',
+		'watermark_exclude_categories' => '',
+		'exclude_admins'               => 1,
+		'exclude_roles'                => '',
+		'exclude_urls'                 => '',
+		'show_message'                 => 1,
+		'custom_message'               => __( 'Protected content. Copying is not allowed.', 'kripanov-anticopia' ),
+		'clipboard_text'               => __( 'Protected content. Copying is not allowed.', 'kripanov-anticopia' ),
 	);
 }
 
@@ -286,6 +297,7 @@ function kripanov_anticopia_enqueue_assets() {
 		'showMessage'           => ! empty( $options['show_message'] ),
 		'customMessage'         => sanitize_text_field( (string) $options['custom_message'] ),
 		'clipboardText'         => sanitize_text_field( (string) $options['clipboard_text'] ),
+		'watermark'             => kripanov_anticopia_watermark_js_config( $options ),
 	);
 
 	wp_add_inline_script(
@@ -293,6 +305,19 @@ function kripanov_anticopia_enqueue_assets() {
 		'window.KripanovAnticopia = ' . wp_json_encode( $js_options ) . ';',
 		'before'
 	);
+
+	if ( ! empty( $options['watermark_enabled'] ) && ( ! empty( $options['watermark_overlay'] ) || ! empty( $options['watermark_burned'] ) ) ) {
+		wp_enqueue_script(
+			'kripanov-anticopia-wm',
+			KRIPANOV_ANTICOPIA_URL . 'assets/js/watermark-dom.js',
+			array( 'kripanov-anticopia' ),
+			KRIPANOV_ANTICOPIA_VERSION,
+			array(
+				'in_footer' => true,
+				'strategy'  => 'defer',
+			)
+		);
+	}
 }
 add_action( 'wp_enqueue_scripts', 'kripanov_anticopia_enqueue_assets' );
 
@@ -356,6 +381,8 @@ function kripanov_anticopia_body_class( $classes ) {
 	return $classes;
 }
 add_filter( 'body_class', 'kripanov_anticopia_body_class' );
+
+require_once KRIPANOV_ANTICOPIA_DIR . 'includes/watermark.php';
 
 /**
  * Loads the admin settings page.

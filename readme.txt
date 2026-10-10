@@ -3,7 +3,7 @@ Contributors: kripanov
 Tags: anti-copy, copy-protection, right-click, devtools, anti-scraping
 Requires at least: 6.3
 Tested up to: 7.1
-Stable tag: 1.4.9
+Stable tag: 1.4.10
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -38,7 +38,7 @@ In addition to the common copy methods, the anti-copy protection also blocks ins
 
 = Compatibility =
 
-Compatible with WordPress 7.0 and PHP 7.4 or greater. Uses the `defer` loading strategy of `wp_enqueue_script` (available since WP 6.3) to avoid blocking page rendering. Frontend-only: does not load scripts in wp-admin or the block editor, so it is unaffected by the iframed editor changes in WordPress 7.0.
+Verified with WordPress 7.1.3. Requires WordPress 6.3 or greater and PHP 7.4 or greater. WordPress 7.1 runs on PHP 7.4 through 8.5; PHP 8.4 and 8.5 are the versions recommended for a new WordPress 7.1 install. Uses the `defer` loading strategy of `wp_enqueue_script` (available since WP 6.3) to avoid blocking page rendering. Frontend-only: does not load scripts in wp-admin or the block editor, so it is unaffected by the iframed editor in WordPress 7.1.
 
 = Privacy =
 
@@ -84,6 +84,13 @@ Yes. From **Settings > Anticopia** you can edit the toast text and the clipboard
 3. Granular options to enable or disable each type of protection.
 
 == Changelog ==
+
+= 1.4.10 =
+* Verified compatibility with WordPress 7.1.3 and PHP 7.4 through 8.5 (8.4 and 8.5 recommended).
+* Fix: strip image URL query strings without strtok(), which can return false and raise a TypeError on PHP 8.
+* Ignore non-string request paths and watermark src values.
+* Imagick watermark cleanup no longer calls the deprecated destroy() method.
+* GD burned watermark can read and write AVIF when imagecreatefromavif and imageavif are available.
 
 = 1.4.9 =
 * Admin: when Enable protection is off, all Protections toggles are disabled until it is turned on.

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Kripanov Anticopia
  * Description:       Anti-copy protection for WordPress. Disables right-click, shortcuts, selection, image dragging, mobile long-press and DevTools. Optional overlay/burned watermarks compatible with Gutenberg, Elementor, Divi and Newspaper.
- * Version:           1.4.9
+ * Version:           1.4.10
  * Requires at least: 6.3
  * Tested up to:      7.1
  * Requires PHP:      7.4
@@ -31,7 +31,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'KRIPANOV_ANTICOPIA_VERSION', '1.4.9' );
+define( 'KRIPANOV_ANTICOPIA_VERSION', '1.4.10' );
 define( 'KRIPANOV_ANTICOPIA_FILE', __FILE__ );
 define( 'KRIPANOV_ANTICOPIA_DIR', plugin_dir_path( __FILE__ ) );
 define( 'KRIPANOV_ANTICOPIA_URL', plugin_dir_url( __FILE__ ) );
@@ -143,8 +143,10 @@ function kripanov_anticopia_url_is_excluded( $patterns ) {
 		return false;
 	}
 
-	$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '/';
-	$request_uri = (string) $request_uri;
+	$request_uri = '/';
+	if ( isset( $_SERVER['REQUEST_URI'] ) && is_string( $_SERVER['REQUEST_URI'] ) ) {
+		$request_uri = wp_unslash( $_SERVER['REQUEST_URI'] );
+	}
 	$path        = (string) wp_parse_url( $request_uri, PHP_URL_PATH );
 	if ( '' === $path ) {
 		$path = '/';

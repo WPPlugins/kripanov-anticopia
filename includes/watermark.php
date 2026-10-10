@@ -1002,8 +1002,7 @@ function kripanov_anticopia_url_is_local_upload( $src ) {
  * @return string
  */
 function kripanov_anticopia_normalize_media_url( $src ) {
-	$src = trim( (string) $src );
-	$src = strtok( $src, '?' );
+	$src = kripanov_anticopia_strip_query( $src );
 	if ( '' === $src ) {
 		return '';
 	}
@@ -1026,7 +1025,7 @@ function kripanov_anticopia_normalize_media_url( $src ) {
  */
 function kripanov_anticopia_uploads_url_to_path( $src ) {
 	$upload = wp_upload_dir();
-	$src    = strtok( (string) $src, '?' );
+	$src    = kripanov_anticopia_strip_query( $src );
 	$base   = untrailingslashit( (string) $upload['baseurl'] );
 	$dir    = untrailingslashit( (string) $upload['basedir'] );
 
@@ -1110,7 +1109,10 @@ function kripanov_anticopia_serve_burned_watermark() {
 		exit;
 	}
 
-	$src = isset( $_GET['src'] ) ? rawurldecode( wp_unslash( (string) $_GET['src'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+	$src = '';
+	if ( isset( $_GET['src'] ) && is_string( $_GET['src'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$src = rawurldecode( wp_unslash( $_GET['src'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+	}
 	$ctx = isset( $_GET['ctx'] ) ? sanitize_key( wp_unslash( (string) $_GET['ctx'] ) ) : 'content'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 	if ( ! in_array( $ctx, array( 'featured', 'content' ), true ) ) {
 		$ctx = 'content';

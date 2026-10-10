@@ -235,7 +235,8 @@ function kripanov_anticopia_burn_with_imagick( $source, $dest, $options, $contex
 		list( $x, $y ) = kripanov_anticopia_watermark_xy( $m, $width, $height, $tw, $th );
 
 		$image->annotateImage( $draw, $x, $y, 0, $m['text'] );
-		$draw->destroy();
+		$draw->clear();
+		unset( $draw );
 
 		$format = strtolower( $image->getImageFormat() );
 		if ( in_array( $format, array( 'jpeg', 'jpg' ), true ) ) {
@@ -244,7 +245,7 @@ function kripanov_anticopia_burn_with_imagick( $source, $dest, $options, $contex
 
 		$image->writeImage( $dest );
 		$image->clear();
-		$image->destroy();
+		unset( $image );
 
 		return true;
 	} catch ( Exception $e ) {
@@ -288,6 +289,9 @@ function kripanov_anticopia_burn_with_gd( $source, $dest, $options, $context ) {
 			break;
 		case 'image/webp':
 			$im = function_exists( 'imagecreatefromwebp' ) ? @imagecreatefromwebp( $source ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+			break;
+		case 'image/avif':
+			$im = function_exists( 'imagecreatefromavif' ) ? @imagecreatefromavif( $source ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 			break;
 		default:
 			return new WP_Error( 'unsupported', 'Unsupported image type' );
@@ -346,6 +350,9 @@ function kripanov_anticopia_burn_with_gd( $source, $dest, $options, $context ) {
 			break;
 		case 'image/webp':
 			$ok = function_exists( 'imagewebp' ) ? imagewebp( $im, $dest, 85 ) : false;
+			break;
+		case 'image/avif':
+			$ok = function_exists( 'imageavif' ) ? imageavif( $im, $dest, 85 ) : false;
 			break;
 	}
 
@@ -467,6 +474,30 @@ function kripanov_anticopia_get_burned_attachment_url( $attachment_id, $size, $o
 }
 
 /**
+ * Removes the query string from a URL.
+ *
+ * Always returns a string. strtok() returns false on PHP 8 when the value is
+ * empty or only "?", and internal string functions then raise a TypeError.
+ *
+ * @since 1.4.10
+ * @param mixed $url Raw URL.
+ * @return string
+ */
+function kripanov_anticopia_strip_query( $url ) {
+	if ( ! is_string( $url ) ) {
+		return '';
+	}
+
+	$url = trim( $url );
+	$pos = strpos( $url, '?' );
+	if ( false !== $pos ) {
+		$url = substr( $url, 0, $pos );
+	}
+
+	return $url;
+}
+
+/**
  * Maps an image URL to an attachment ID.
  *
  * @since 1.3.0
@@ -474,8 +505,12 @@ function kripanov_anticopia_get_burned_attachment_url( $attachment_id, $size, $o
  * @return int
  */
 function kripanov_anticopia_url_to_attachment_id( $url ) {
-	$url = strtok( $url, '?' );
-	$id  = attachment_url_to_postid( $url );
+	$url = kripanov_anticopia_strip_query( $url );
+	if ( '' === $url ) {
+		return 0;
+	}
+
+	$id = attachment_url_to_postid( $url );
 	if ( $id ) {
 		return (int) $id;
 	}

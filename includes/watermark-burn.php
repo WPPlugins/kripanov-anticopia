@@ -606,3 +606,75 @@ function kripanov_anticopia_burn_replace_img_tag( $img_html, $options, $context,
 		return $img_html;
 	}
 }
+
+/**
+ * Queues a background burn when WordPress finishes generating attachment sizes.
+ *
+ * The copies are written under uploads so the first page view can serve them
+ * directly. Infinite scroll still falls back to the on-demand endpoint.
+ *
+ * @since 1.4.12
+ * @param array<string, mixed> $metadata      Attachment metadata.
+ * @param int                   $attachment_id Attachment ID.
+ * @return array<string, mixed>
+ */
+function kripanov_anticopia_schedule_attachment_burn( $metadata, $attachment_id ) {
+	$attachment_id = absint( $attachment_id );
+	if ( ! $attachment_id || ! wp_attachment_is_image( $attachment_id ) ) {
+		return $metadata;
+	}
+	if ( ! kripanov_anticopia_watermark_is_burned() ) {
+		return $metadata;
+	}
+
+	$args = array( $attachment_id );
+	if ( ! wp_next_scheduled( 'kripanov_anticopia_burn_attachment', $args ) ) {
+		wp_schedule_single_event( time() + 15, 'kripanov_anticopia_burn_attachment', $args );
+	}
+
+	return $metadata;
+}
+add_filter( 'wp_generate_attachment_metadata', 'kripanov_anticopia_schedule_attachment_burn', 20, 2 );
+
+/**
+ * Burns watermark copies for the full image and each generated size.
+ *
+ * @since 1.4.12
+ * @param int $attachment_id Attachment ID.
+ * @return void
+ */
+function kripanov_anticopia_burn_attachment_sizes( $attachment_id ) {
+	$attachment_id = absint( $attachment_id );
+	if ( ! $attachment_id || ! kripanov_anticopia_watermark_is_burned() ) {
+		return;
+	}
+
+	$options  = kripanov_anticopia_get_options();
+	$contexts = array();
+	if ( ! empty( $options['watermark_featured'] ) ) {
+		$contexts[] = 'featured';
+	}
+	if ( ! empty( $options['watermark_content'] ) ) {
+		$contexts[] = 'content';
+	}
+	if ( empty( $contexts ) ) {
+		return;
+	}
+
+	$sizes = array( 'full' );
+	$meta  = wp_get_attachment_metadata( $attachment_id );
+	if ( is_array( $meta ) && ! empty( $meta['sizes'] ) && is_array( $meta['sizes'] ) ) {
+		foreach ( array_keys( $meta['sizes'] ) as $size_name ) {
+			if ( is_string( $size_name ) && '' !== $size_name ) {
+				$sizes[] = $size_name;
+			}
+		}
+	}
+
+	foreach ( $contexts as $ctx ) {
+		foreach ( $sizes as $size ) {
+			kripanov_anticopia_get_burned_attachment_url( $attachment_id, $size, $options, $ctx );
+		}
+	}
+}
+add_action( 'kripanov_anticopia_burn_attachment', 'kripanov_anticopia_burn_attachment_sizes' );

@@ -2,9 +2,9 @@
 /**
  * Plugin Name:       Kripanov Anticopia
  * Description:       Anti-copy protection for WordPress. Disables right-click, shortcuts, selection, image dragging, mobile long-press and DevTools. Optional overlay/burned watermarks compatible with Gutenberg, Elementor, Divi and Newspaper.
- * Version:           1.4.10
+ * Version:           1.4.12
  * Requires at least: 6.3
- * Tested up to:      7.1
+ * Tested up to:      7.1.5
  * Requires PHP:      7.4
  * Author:            Kripanov
  * License:           GPL-2.0-or-later
@@ -31,7 +31,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'KRIPANOV_ANTICOPIA_VERSION', '1.4.10' );
+define( 'KRIPANOV_ANTICOPIA_VERSION', '1.4.12' );
 define( 'KRIPANOV_ANTICOPIA_FILE', __FILE__ );
 define( 'KRIPANOV_ANTICOPIA_DIR', plugin_dir_path( __FILE__ ) );
 define( 'KRIPANOV_ANTICOPIA_URL', plugin_dir_url( __FILE__ ) );
@@ -356,6 +356,42 @@ function kripanov_anticopia_early_guard() {
 	echo "}catch(e){}})();</script>\n";
 }
 add_action( 'wp_head', 'kripanov_anticopia_early_guard', 1 );
+
+/**
+ * Prints the visitor-facing notice used as the only visible output when printing.
+ *
+ * The node is a direct child of body so print CSS can hide every other child.
+ * Themes that skip wp_body_open get the same node in the footer, then a tiny
+ * inline script moves it to the top of body.
+ *
+ * @since 1.4.12
+ * @return void
+ */
+function kripanov_anticopia_print_notice() {
+	static $done = false;
+	if ( $done || ! kripanov_anticopia_should_apply() ) {
+		return;
+	}
+
+	$options = kripanov_anticopia_get_options();
+	if ( empty( $options['disable_print'] ) ) {
+		return;
+	}
+
+	$done    = true;
+	$message = sanitize_text_field( (string) $options['custom_message'] );
+	if ( '' === $message ) {
+		$message = __( 'Protected content. Copying is not allowed.', 'kripanov-anticopia' );
+	}
+
+	echo '<div class="anticopia-print-notice" role="note">' . esc_html( $message ) . '</div>';
+
+	if ( 'wp_footer' === current_action() ) {
+		echo "<script>(function(){var n=document.querySelector('.anticopia-print-notice');if(n&&n.parentNode!==document.body){document.body.insertBefore(n,document.body.firstChild);}})();</script>\n";
+	}
+}
+add_action( 'wp_body_open', 'kripanov_anticopia_print_notice', 1 );
+add_action( 'wp_footer', 'kripanov_anticopia_print_notice', 1 );
 
 /**
  * Adds body classes so the CSS selectors can react to configuration.

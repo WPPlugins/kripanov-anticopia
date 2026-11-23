@@ -406,6 +406,11 @@ function kripanov_anticopia_watermark_apply_to_html( $html, $context, $options, 
  * @return string
  */
 function kripanov_anticopia_watermark_featured( $html, $post_id = 0, $post_thumbnail_id = 0, $size = '', $attr = '' ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter
+	// Feeds stay unmarked, same as post content.
+	if ( is_feed() ) {
+		return $html;
+	}
+
 	if ( ! kripanov_anticopia_watermark_should_apply( $post_id ) ) {
 		return $html;
 	}
@@ -724,6 +729,11 @@ function kripanov_anticopia_should_burn_featured_attachment( $attachment_id ) {
 		return false;
 	}
 
+	// RSS and other feeds keep the original featured file, same as the_content.
+	if ( is_feed() ) {
+		return false;
+	}
+
 	if ( is_admin() && ! ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) ) {
 		return false;
 	}
@@ -1017,44 +1027,6 @@ function kripanov_anticopia_normalize_media_url( $src ) {
 }
 
 /**
- * Maps an uploads URL to an absolute filesystem path.
- *
- * @since 1.4.1
- * @param string $src Absolute uploads URL.
- * @return string Empty on failure.
- */
-function kripanov_anticopia_uploads_url_to_path( $src ) {
-	$upload = wp_upload_dir();
-	$src    = kripanov_anticopia_strip_query( $src );
-	$base   = untrailingslashit( (string) $upload['baseurl'] );
-	$dir    = untrailingslashit( (string) $upload['basedir'] );
-
-	$replacements = array(
-		$base,
-		set_url_scheme( $base, 'http' ),
-		set_url_scheme( $base, 'https' ),
-	);
-
-	$path = $src;
-	foreach ( $replacements as $candidate ) {
-		if ( 0 === strpos( $src, $candidate ) ) {
-			$path = $dir . substr( $src, strlen( $candidate ) );
-			break;
-		}
-	}
-
-	// Relative /wp-content/uploads/... path.
-	$base_path = (string) wp_parse_url( $base, PHP_URL_PATH );
-	$src_path  = (string) wp_parse_url( $src, PHP_URL_PATH );
-	if ( $base_path && $src_path && 0 === strpos( $src_path, $base_path ) ) {
-		$path = $dir . substr( $src_path, strlen( $base_path ) );
-	}
-
-	$path = wp_normalize_path( $path );
-	return is_readable( $path ) ? $path : '';
-}
-
-/**
  * Builds (or returns cached) burned watermark public URL for a media src.
  *
  * @since 1.4.1
@@ -1069,28 +1041,30 @@ function kripanov_anticopia_resolve_burned_url( $src, $options, $ctx ) {
 		return '';
 	}
 
+	// Only registered attachments. Arbitrary files inside uploads are not burned on demand.
 	$attachment_id = kripanov_anticopia_url_to_attachment_id( $src );
-	if ( $attachment_id ) {
-		$size = 'full';
-		if ( preg_match( '/-(\d+)x(\d+)(?=\.[a-z]{3,4})/i', $src, $sm ) ) {
-			$size = array( (int) $sm[1], (int) $sm[2] );
-		}
-		return (string) kripanov_anticopia_get_burned_attachment_url( $attachment_id, $size, $options, $ctx );
-	}
-
-	$path = kripanov_anticopia_uploads_url_to_path( $src );
-	if ( '' === $path ) {
+	if ( ! $attachment_id ) {
 		return '';
 	}
 
-	$hint = 'url-' . substr( md5( $src ), 0, 12 );
-	$dest = kripanov_anticopia_ensure_burned_file( $path, $options, $ctx, $hint );
-	if ( is_wp_error( $dest ) || ! $dest ) {
-		return '';
+	$size = 'full';
+	if ( preg_match( '/-(\d+)x(\d+)(?=\.[a-z]{3,4})/i', $src, $sm ) ) {
+		$size = array( (int) $sm[1], (int) $sm[2] );
 	}
 
-	$cache_key = kripanov_anticopia_watermark_cache_key( $options, $ctx );
-	return kripanov_anticopia_watermark_cache_url( $cache_key, basename( $dest ) );
+	return (string) kripanov_anticopia_get_burned_attachment_url( $attachment_id, $size, $options, $ctx );
+}
+
+/**
+ * Transient key for a burned-watermark failure, so a bad source is not retried immediately.
+ *
+ * @since 1.4.12
+ * @param string $src Media URL.
+ * @param string $ctx featured|content.
+ * @return string
+ */
+function kripanov_anticopia_burn_failure_key( $src, $ctx ) {
+	return 'ka_wm_fail_' . md5( $ctx . '|' . $src );
 }
 
 /**
@@ -1119,15 +1093,23 @@ function kripanov_anticopia_serve_burned_watermark() {
 	}
 
 	$src = kripanov_anticopia_normalize_media_url( $src );
-	if ( '' === $src ) {
-		status_header( 400 );
+	if ( '' === $src || ! kripanov_anticopia_url_is_local_upload( $src ) ) {
+		status_header( 404 );
+		exit;
+	}
+
+	$fail_key = kripanov_anticopia_burn_failure_key( $src, $ctx );
+	if ( get_transient( $fail_key ) ) {
+		status_header( 404 );
 		exit;
 	}
 
 	$wm_url = kripanov_anticopia_resolve_burned_url( $src, $options, $ctx );
 	if ( ! $wm_url ) {
-		// Keep site usable if burn fails (missing GD/font, bad path, etc.).
-		wp_safe_redirect( $src, 302 );
+		// Remember the miss so GD/Imagick is not run again on every view.
+		// The DOM applicator keeps the original image when this request 404s.
+		set_transient( $fail_key, 1, 10 * MINUTE_IN_SECONDS );
+		status_header( 404 );
 		exit;
 	}
 

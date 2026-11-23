@@ -2,8 +2,8 @@
 Contributors: kripanov
 Tags: anti-copy, copy-protection, right-click, devtools, anti-scraping
 Requires at least: 6.3
-Tested up to: 7.1
-Stable tag: 1.4.10
+Tested up to: 7.1.5
+Stable tag: 1.4.12
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -22,9 +22,8 @@ In addition to the common copy methods, the anti-copy protection also blocks ins
 * Prevent text selection across the whole site.
 * Block copy, cut and paste actions.
 * Replace copied text with a custom protection notice (clipboard poison).
-* Block keyboard shortcuts: `Ctrl/Cmd+C`, `Ctrl/Cmd+X`, `Ctrl/Cmd+V`, `Ctrl/Cmd+A`, `Ctrl/Cmd+S`.
+* Block keyboard shortcuts: `Ctrl/Cmd+C`, `Ctrl/Cmd+X`, `Ctrl/Cmd+V`, `Ctrl/Cmd+A`, `Ctrl/Cmd+S`, plus Windows `Ctrl+Insert` and `Shift+Insert`.
 * Block browser inspection tools: `F12`, `Ctrl/Cmd+Shift+I/J/C/K`, `Cmd+Option+I`, `Ctrl/Cmd+U`.
-* Basic detection of DevTools being open.
 * Prevent image dragging and add extra figure overlays.
 * Block mobile long-press / callout gestures.
 * Optional text watermark on featured images and post content images (overlay and/or burned file, position, opacity, size).
@@ -38,7 +37,7 @@ In addition to the common copy methods, the anti-copy protection also blocks ins
 
 = Compatibility =
 
-Verified with WordPress 7.1.3. Requires WordPress 6.3 or greater and PHP 7.4 or greater. WordPress 7.1 runs on PHP 7.4 through 8.5; PHP 8.4 and 8.5 are the versions recommended for a new WordPress 7.1 install. Uses the `defer` loading strategy of `wp_enqueue_script` (available since WP 6.3) to avoid blocking page rendering. Frontend-only: does not load scripts in wp-admin or the block editor, so it is unaffected by the iframed editor in WordPress 7.1.
+Verified with WordPress 7.1.5. Requires WordPress 6.3 or greater and PHP 7.4 or greater. WordPress 7.1 runs on PHP 7.4 through 8.5; PHP 8.4 and 8.5 are the versions recommended for a new WordPress 7.1 install. Uses the `defer` loading strategy of `wp_enqueue_script` (available since WP 6.3) to avoid blocking page rendering. Frontend-only: does not load scripts in wp-admin or the block editor, so it is unaffected by the iframed editor in WordPress 7.1.
 
 = Privacy =
 
@@ -84,6 +83,16 @@ Yes. From **Settings > Anticopia** you can edit the toast text and the clipboard
 3. Granular options to enable or disable each type of protection.
 
 == Changelog ==
+
+= 1.4.12 =
+* Verified compatibility with WordPress 7.1.5.and PHP 7.4 through 8.5 (8.4 and 8.5 recommended).
+* Print output now shows the notice from settings instead of a blank page.
+* Removed the DevTools size heuristic that raised false notices. Long-press notices apply to images only.
+* Clipboard poison uses the copy event only. Windows Ctrl+Insert and Shift+Insert are blocked. Ctrl/Cmd+S stays available inside form fields.
+* Burned watermarks are generated for known attachments only. A failed burn is cached briefly and no longer redirects to the original file.
+* New uploads are watermarked in the background when burned mode is on.
+* Featured images in feeds stay unmarked, same as post content.
+
 
 = 1.4.10 =
 * Verified compatibility with WordPress 7.1.3 and PHP 7.4 through 8.5 (8.4 and 8.5 recommended).
@@ -181,6 +190,12 @@ Yes. From **Settings > Anticopia** you can edit the toast text and the clipboard
 * Compatible with WordPress 6.9 and PHP 7.4+.
 
 == Upgrade Notice ==
+
+= 1.4.12 =
+Print notice, fewer false alerts, and burned watermarks limited to real attachments.
+
+= 1.4.11 =
+Verified with WordPress 7.1.5. Requires WordPress 6.3+ and PHP 7.4+.
 
 = 1.1.0 =
 Stronger client-side protection: clipboard poison, mobile gestures, image overlays and role/URL exclusions.

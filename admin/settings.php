@@ -382,11 +382,11 @@ function kripanov_anticopia_render_settings_page() {
 						kripanov_anticopia_render_toggle( 'disable_cut', __( 'Cut', 'kripanov-anticopia' ), __( 'Block the cut action.', 'kripanov-anticopia' ), $options );
 						kripanov_anticopia_render_toggle( 'disable_paste', __( 'Paste', 'kripanov-anticopia' ), __( 'Block paste outside form fields.', 'kripanov-anticopia' ), $options );
 						kripanov_anticopia_render_toggle( 'empty_clipboard', __( 'Clipboard poison', 'kripanov-anticopia' ), __( 'Replace copied text with a notice.', 'kripanov-anticopia' ), $options );
-						kripanov_anticopia_render_toggle( 'disable_shortcuts', __( 'Keyboard shortcuts', 'kripanov-anticopia' ), __( 'Block Ctrl/Cmd+C, X, V, A and S.', 'kripanov-anticopia' ), $options );
-						kripanov_anticopia_render_toggle( 'disable_devtools', __( 'Inspection tools', 'kripanov-anticopia' ), __( 'Block F12 and DevTools shortcuts.', 'kripanov-anticopia' ), $options );
+						kripanov_anticopia_render_toggle( 'disable_shortcuts', __( 'Keyboard shortcuts', 'kripanov-anticopia' ), __( 'Block Ctrl/Cmd+C, X, V, A, S, plus Windows Ctrl+Insert and Shift+Insert.', 'kripanov-anticopia' ), $options );
+						kripanov_anticopia_render_toggle( 'disable_devtools', __( 'Inspection tools', 'kripanov-anticopia' ), __( 'Block F12 and the DevTools keyboard shortcuts.', 'kripanov-anticopia' ), $options );
 						kripanov_anticopia_render_toggle( 'disable_dragimg', __( 'Image dragging', 'kripanov-anticopia' ), __( 'Prevent dragging images.', 'kripanov-anticopia' ), $options );
 						kripanov_anticopia_render_toggle( 'protect_images', __( 'Extra image protection', 'kripanov-anticopia' ), __( 'Figure overlays and block Ctrl/middle-click.', 'kripanov-anticopia' ), $options );
-						kripanov_anticopia_render_toggle( 'disable_mobile_gestures', __( 'Mobile gestures', 'kripanov-anticopia' ), __( 'Reduce long-press / callout copy gestures.', 'kripanov-anticopia' ), $options );
+						kripanov_anticopia_render_toggle( 'disable_mobile_gestures', __( 'Mobile gestures', 'kripanov-anticopia' ), __( 'Reduce long-press on images and featured thumbnails.', 'kripanov-anticopia' ), $options );
 						kripanov_anticopia_render_toggle( 'disable_print', __( 'Printing', 'kripanov-anticopia' ), __( 'Block Ctrl/Cmd+P and hide print output.', 'kripanov-anticopia' ), $options );
 						?>
 					</div>
@@ -396,14 +396,14 @@ function kripanov_anticopia_render_settings_page() {
 					<?php
 					kripanov_anticopia_card_open(
 						__( 'Image watermark', 'kripanov-anticopia' ),
-						__( 'Choose Overlay (CSS) or Burned (file). Only one mode can be active. Compatible with Gutenberg, Elementor, Divi and Newspaper.', 'kripanov-anticopia' ),
+						__( 'Choose Overlay (CSS) or Burned (file). Only one mode can be active. Overlay does not appear in Save image or when the file URL is opened directly. Compatible with Gutenberg, Elementor, Divi and Newspaper.', 'kripanov-anticopia' ),
 						$wm_mode
 					);
 					kripanov_anticopia_render_toggle( 'watermark_enabled', __( 'Enable watermark', 'kripanov-anticopia' ), __( 'Master switch for image watermarks. Turn on to configure the options below.', 'kripanov-anticopia' ), $options );
 					?>
 					<div class="ka-gated-deps ka-wm-deps" id="kripanov-anticopia-wm-deps" data-master="kripanov_anticopia_watermark_enabled">
 					<?php
-					kripanov_anticopia_render_toggle( 'watermark_overlay', __( 'Overlay mode (CSS)', 'kripanov-anticopia' ), __( 'Show a text overlay on images in the browser. Disables Burned mode.', 'kripanov-anticopia' ), $options );
+					kripanov_anticopia_render_toggle( 'watermark_overlay', __( 'Overlay mode (CSS)', 'kripanov-anticopia' ), __( 'Shows a text overlay in the browser only. It is not included in Save image or the direct file URL. Disables Burned mode.', 'kripanov-anticopia' ), $options );
 					kripanov_anticopia_render_toggle( 'watermark_burned', __( 'Burned mode (file)', 'kripanov-anticopia' ), __( 'Stamp watermark into cached copies (Imagick/GD). Disables Overlay mode.', 'kripanov-anticopia' ), $options );
 					kripanov_anticopia_render_toggle( 'watermark_featured', __( 'Featured image', 'kripanov-anticopia' ), __( 'Apply to the post/page featured image.', 'kripanov-anticopia' ), $options );
 					kripanov_anticopia_render_toggle( 'watermark_content', __( 'Post content images', 'kripanov-anticopia' ), __( 'Apply to images inside post content.', 'kripanov-anticopia' ), $options );

@@ -534,6 +534,44 @@
 
     if (typeof MutationObserver !== 'undefined') {
         var timer = null;
+
+        function nodeHasImage(n) {
+            if (!n || n.nodeType !== 1) {
+                return false;
+            }
+            if (n.classList && (n.classList.contains('anticopia-wm__label') || n.classList.contains('anticopia-wm-host'))) {
+                return false;
+            }
+            if (n.tagName === 'IMG' || n.tagName === 'PICTURE') {
+                return true;
+            }
+            if (n.classList && (n.classList.contains('td-thumb-css') || n.classList.contains('tdb-featured-image-bg'))) {
+                return true;
+            }
+            return !!(n.querySelector && n.querySelector('img, picture, .td-thumb-css, .tdb-featured-image-bg'));
+        }
+
+        function watermarkRoot() {
+            var selectors = [
+                '.td-main-content-wrap',
+                '#td-outer-wrap',
+                '#et-main-area',
+                '#et-boc',
+                '.elementor',
+                'main',
+                '#content',
+                '.site-content',
+                '#page'
+            ];
+            for (var i = 0; i < selectors.length; i++) {
+                var el = document.querySelector(selectors[i]);
+                if (el) {
+                    return el;
+                }
+            }
+            return document.body;
+        }
+
         var obs = new MutationObserver(function (mutations) {
             var relevant = false;
             for (var i = 0; i < mutations.length; i++) {
@@ -542,18 +580,10 @@
                     continue;
                 }
                 for (var j = 0; j < m.addedNodes.length; j++) {
-                    var n = m.addedNodes[j];
-                    if (n.nodeType !== 1) {
-                        continue;
+                    if (nodeHasImage(m.addedNodes[j])) {
+                        relevant = true;
+                        break;
                     }
-                    if (n.classList && n.classList.contains('anticopia-wm__label')) {
-                        continue;
-                    }
-                    if (n.classList && n.classList.contains('anticopia-wm-host')) {
-                        continue;
-                    }
-                    relevant = true;
-                    break;
                 }
                 if (relevant) {
                     break;
@@ -565,6 +595,9 @@
             clearTimeout(timer);
             timer = setTimeout(run, 350);
         });
-        obs.observe(document.documentElement, { childList: true, subtree: true });
+        var root = watermarkRoot();
+        if (root) {
+            obs.observe(root, { childList: true, subtree: true });
+        }
     }
 })();

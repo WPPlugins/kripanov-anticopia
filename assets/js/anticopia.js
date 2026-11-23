@@ -43,6 +43,18 @@
         return false;
     }
 
+    /** Featured thumbs that are CSS backgrounds rather than img elements. */
+    function isThumbBackground(el) {
+        if (!el || typeof el.closest !== 'function') return false;
+        return !!el.closest(
+            '.td-thumb-css, .tdb-featured-image-bg, .td-module-thumb, .entry-thumb, .post-thumbnail, .wp-block-post-featured-image, .elementor-post__thumbnail, .et_pb_image_container'
+        );
+    }
+
+    function isLongPressTarget(el) {
+        return isImageTarget(el) || isThumbBackground(el);
+    }
+
     function showNotice(msg) {
         if (!opts.showMessage) return;
         var existing = document.getElementById('kripanov-anticopia-notice');
@@ -82,12 +94,6 @@
                 }
             }
         } catch (err) { /* noop */ }
-
-        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-            try {
-                navigator.clipboard.writeText(text).catch(function () { /* noop */ });
-            } catch (err2) { /* noop */ }
-        }
     }
 
     // Block right-click.
@@ -181,7 +187,7 @@
     // Mobile long-press / callout protection.
     if (opts.disableMobileGestures) {
         document.addEventListener('touchstart', function (e) {
-            if (isEditable(e.target) || isMediaEmbed(e.target)) return;
+            if (isEditable(e.target) || isMediaEmbed(e.target) || !isLongPressTarget(e.target)) return;
             touchMoved = false;
             clearTimeout(touchTimer);
             touchTimer = setTimeout(function () {
@@ -211,7 +217,7 @@
     }
 
     // Block keyboard shortcuts and inspection tools.
-    if (opts.disableShortcuts || opts.disableDevtools || opts.disablePrint) {
+    if (opts.disableShortcuts || opts.disableDevtools || opts.disablePrint || opts.disableCopy || opts.disablePaste) {
         document.addEventListener('keydown', function (e) {
             var key = (e.key || '').toLowerCase();
             var code = e.keyCode || e.which;
@@ -243,9 +249,6 @@
                 // Copy / Cut / Paste / Select all / Save.
                 if (['c', 'x', 'v', 'a', 's'].indexOf(key) !== -1) {
                     if (isEditable(e.target)) {
-                        if (key === 's') {
-                            return block(e);
-                        }
                         return true;
                     }
                     if ((key === 'c' || key === 'x') && opts.emptyClipboard) {
@@ -253,6 +256,24 @@
                     }
                     return block(e);
                 }
+            }
+
+            // Windows copy / paste: Ctrl+Insert and Shift+Insert.
+            var isInsert = key === 'insert' || code === 45;
+            if (isInsert && !alt && e.ctrlKey && !shift && (opts.disableShortcuts || opts.disableCopy)) {
+                if (isEditable(e.target)) {
+                    return true;
+                }
+                if (opts.emptyClipboard) {
+                    poisonClipboard(e);
+                }
+                return block(e);
+            }
+            if (isInsert && !alt && shift && !e.ctrlKey && !e.metaKey && (opts.disableShortcuts || opts.disablePaste)) {
+                if (isEditable(e.target)) {
+                    return true;
+                }
+                return block(e);
             }
 
             // Print: Ctrl/Cmd+P.
@@ -276,23 +297,4 @@
         });
     }
 
-    // Basic DevTools open detection (heuristic only).
-    if (opts.disableDevtools) {
-        var devtoolsOpen = false;
-        var threshold = 160;
-
-        function checkDevtools() {
-            var widthDiff = window.outerWidth - window.innerWidth;
-            var heightDiff = window.outerHeight - window.innerHeight;
-            var open = widthDiff > threshold || heightDiff > threshold;
-            if (open && !devtoolsOpen) {
-                devtoolsOpen = true;
-                showNotice(opts.customMessage);
-            } else if (!open) {
-                devtoolsOpen = false;
-            }
-        }
-
-        setInterval(checkDevtools, 1200);
-    }
 })();

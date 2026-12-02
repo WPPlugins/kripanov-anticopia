@@ -23,14 +23,52 @@
         return false;
     }
 
+    var MEDIA_ZONE_SELECTOR = [
+        'iframe',
+        'video',
+        'audio',
+        'embed',
+        'object',
+        '.wp-block-embed',
+        '.wp-block-embed-youtube',
+        '.wp-block-embed-vimeo',
+        '.wp-block-video',
+        '.wp-block-audio',
+        '.wp-block-embed__wrapper',
+        '.elementor-widget-video',
+        '.elementor-widget-youtube',
+        '.fluid-width-video-wrapper',
+        '.video-container',
+        '.wp-video'
+    ].join(', ');
+
     /** YouTube/Vimeo iframes, HTML5 video/audio — must remain clickable/tappable. */
     function isMediaEmbed(el) {
         if (!el) return false;
         var node = el.nodeType === 3 ? el.parentElement : el;
         if (!node || typeof node.closest !== 'function') return false;
-        return !!node.closest(
-            'iframe, video, audio, embed, object, .wp-block-embed, .wp-block-video, .wp-block-audio, .wp-block-embed__wrapper'
-        );
+
+        if (node.closest(MEDIA_ZONE_SELECTOR)) {
+            return true;
+        }
+
+        var tag = node.tagName;
+        if (tag === 'IFRAME' || tag === 'VIDEO' || tag === 'AUDIO' || tag === 'EMBED' || tag === 'OBJECT') {
+            return true;
+        }
+
+        // Clicks on embed padding/chrome (ancestors of iframe, not inside the frame).
+        var host = node;
+        while (host && host !== document.body && host !== document.documentElement) {
+            if (host.querySelector && host.querySelector('iframe, video, audio, embed, object')) {
+                if (host.closest('.wp-block-embed, .wp-block-embed__wrapper, .wp-block-video, .wp-block-audio, .elementor-widget-video, .fluid-width-video-wrapper, .video-container, .wp-video')) {
+                    return true;
+                }
+            }
+            host = host.parentElement;
+        }
+
+        return false;
     }
 
     function isImageTarget(el) {
@@ -39,7 +77,7 @@
         var node = el.nodeType === 3 ? el.parentElement : el;
         if (!node) return false;
         if (node.tagName === 'IMG' || node.tagName === 'PICTURE' || node.tagName === 'SVG') return true;
-        if (typeof node.closest === 'function' && node.closest('img, picture, svg, figure')) return true;
+        if (typeof node.closest === 'function' && node.closest('img, picture, svg')) return true;
         return false;
     }
 
@@ -107,14 +145,14 @@
     // Block mouse selection.
     if (opts.disableSelection) {
         document.addEventListener('selectstart', function (e) {
-            if (isEditable(e.target)) return true;
+            if (isEditable(e.target) || isMediaEmbed(e.target)) return true;
             e.preventDefault();
             return false;
         }, true);
 
         document.addEventListener('mousedown', function (e) {
             if (e.detail > 1) {
-                if (isEditable(e.target)) return true;
+                if (isEditable(e.target) || isMediaEmbed(e.target)) return true;
                 e.preventDefault();
             }
         }, true);

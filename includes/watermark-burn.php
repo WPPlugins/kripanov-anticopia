@@ -333,7 +333,11 @@ function kripanov_anticopia_burn_with_gd( $source, $dest, $options, $context ) {
 
 	$dir = dirname( $dest );
 	if ( ! wp_mkdir_p( $dir ) ) {
-		imagedestroy( $im );
+		// imagedestroy() frees a GD resource on PHP 7.4. Since 8.0 it is a no-op,
+		// and PHP 8.5 deprecates it. GdImage is collected when this function returns.
+		if ( PHP_VERSION_ID < 80500 ) {
+			imagedestroy( $im );
+		}
 		return new WP_Error( 'mkdir', 'Could not create cache directory' );
 	}
 
@@ -356,7 +360,9 @@ function kripanov_anticopia_burn_with_gd( $source, $dest, $options, $context ) {
 			break;
 	}
 
-	imagedestroy( $im );
+	if ( PHP_VERSION_ID < 80500 ) {
+		imagedestroy( $im );
+	}
 
 	if ( ! $ok || ! file_exists( $dest ) ) {
 		return new WP_Error( 'gd_save', 'Could not save watermarked image' );
@@ -623,6 +629,12 @@ function kripanov_anticopia_schedule_attachment_burn( $metadata, $attachment_id 
 	if ( ! $attachment_id || ! wp_attachment_is_image( $attachment_id ) ) {
 		return $metadata;
 	}
+
+	$options = kripanov_anticopia_get_options();
+	if ( empty( $options['enabled'] ) ) {
+		return $metadata;
+	}
+
 	if ( ! kripanov_anticopia_watermark_is_burned() ) {
 		return $metadata;
 	}
@@ -634,7 +646,6 @@ function kripanov_anticopia_schedule_attachment_burn( $metadata, $attachment_id 
 
 	return $metadata;
 }
-add_filter( 'wp_generate_attachment_metadata', 'kripanov_anticopia_schedule_attachment_burn', 20, 2 );
 
 /**
  * Burns watermark copies for the full image and each generated size.
@@ -649,7 +660,10 @@ function kripanov_anticopia_burn_attachment_sizes( $attachment_id ) {
 		return;
 	}
 
-	$options  = kripanov_anticopia_get_options();
+	$options = kripanov_anticopia_get_options();
+	if ( empty( $options['enabled'] ) ) {
+		return;
+	}
 	$contexts = array();
 	if ( ! empty( $options['watermark_featured'] ) ) {
 		$contexts[] = 'featured';
@@ -677,4 +691,18 @@ function kripanov_anticopia_burn_attachment_sizes( $attachment_id ) {
 		}
 	}
 }
-add_action( 'kripanov_anticopia_burn_attachment', 'kripanov_anticopia_burn_attachment_sizes' );
+/**
+ * Registers burned-watermark cron hooks (only when master protection is on).
+ *
+ * @since 1.4.15
+ * @return void
+ */
+function kripanov_anticopia_register_watermark_burn_hooks() {
+	static $registered = false;
+	if ( $registered ) {
+		return;
+	}
+	$registered = true;
+
+	add_filter( 'wp_generate_attachment_metadata', 'kripanov_anticopia_schedule_attachment_burn', 20, 2 );
+}

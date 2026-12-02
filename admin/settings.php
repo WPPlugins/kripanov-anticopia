@@ -76,6 +76,51 @@ function kripanov_anticopia_register_settings() {
 add_action( 'admin_init', 'kripanov_anticopia_register_settings' );
 
 /**
+ * Notices admins to purge page cache when the master switch changes.
+ *
+ * @since 1.4.15
+ * @param mixed $old_value Previous option value.
+ * @param mixed $value     New option value.
+ * @return void
+ */
+function kripanov_anticopia_on_settings_updated( $old_value, $value ) {
+	if ( ! is_array( $old_value ) || ! is_array( $value ) ) {
+		return;
+	}
+
+	$old_on = ! empty( $old_value['enabled'] );
+	$new_on = ! empty( $value['enabled'] );
+	if ( $old_on === $new_on ) {
+		return;
+	}
+
+	set_transient( 'kripanov_anticopia_cache_notice', 1, MINUTE_IN_SECONDS * 10 );
+}
+add_action( 'update_option_' . KRIPANOV_ANTICOPIA_OPTION, 'kripanov_anticopia_on_settings_updated', 10, 2 );
+
+/**
+ * Renders admin notice after the master protection toggle changes.
+ *
+ * @since 1.4.15
+ * @return void
+ */
+function kripanov_anticopia_cache_admin_notice() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+	if ( ! get_transient( 'kripanov_anticopia_cache_notice' ) ) {
+		return;
+	}
+	delete_transient( 'kripanov_anticopia_cache_notice' );
+
+	printf(
+		'<div class="notice notice-warning is-dismissible"><p>%s</p></div>',
+		esc_html__( 'Protection on/off was changed. Purge your site page cache (Newspaper/tagDiv, CDN, or caching plugin) so visitors get the update. Test in a private window while logged out.', 'kripanov-anticopia' )
+	);
+}
+add_action( 'admin_notices', 'kripanov_anticopia_cache_admin_notice' );
+
+/**
  * Sanitizes the plugin options array before saving.
  *
  * @since 1.0.0
@@ -513,6 +558,10 @@ function kripanov_anticopia_render_settings_page() {
 						<div class="ka-stat">
 							<span><?php esc_html_e( 'Protection', 'kripanov-anticopia' ); ?></span>
 							<strong><?php echo $is_on ? esc_html__( 'On', 'kripanov-anticopia' ) : esc_html__( 'Off', 'kripanov-anticopia' ); ?></strong>
+						</div>
+						<div class="ka-stat">
+							<span><?php esc_html_e( 'Visitors (frontend)', 'kripanov-anticopia' ); ?></span>
+							<strong><?php echo $is_on ? esc_html__( 'Protection active', 'kripanov-anticopia' ) : esc_html__( 'No Anticopia assets', 'kripanov-anticopia' ); ?></strong>
 						</div>
 						<div class="ka-stat">
 							<span><?php esc_html_e( 'Active shields', 'kripanov-anticopia' ); ?></span>

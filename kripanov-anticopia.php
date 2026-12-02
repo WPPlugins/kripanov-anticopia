@@ -2,9 +2,9 @@
 /**
  * Plugin Name:       Kripanov Anticopia
  * Description:       Anti-copy protection for WordPress. Disables right-click, shortcuts, selection, image dragging, mobile long-press and DevTools. Optional overlay/burned watermarks compatible with Gutenberg, Elementor, Divi and Newspaper.
- * Version:           1.4.12
+ * Version:           1.4.15
  * Requires at least: 6.3
- * Tested up to:      7.1.5
+ * Tested up to:      7.2
  * Requires PHP:      7.4
  * Author:            Kripanov
  * License:           GPL-2.0-or-later
@@ -31,7 +31,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'KRIPANOV_ANTICOPIA_VERSION', '1.4.12' );
+define( 'KRIPANOV_ANTICOPIA_VERSION', '1.4.15' );
 define( 'KRIPANOV_ANTICOPIA_FILE', __FILE__ );
 define( 'KRIPANOV_ANTICOPIA_DIR', plugin_dir_path( __FILE__ ) );
 define( 'KRIPANOV_ANTICOPIA_URL', plugin_dir_url( __FILE__ ) );
@@ -328,7 +328,6 @@ function kripanov_anticopia_enqueue_assets() {
 		);
 	}
 }
-add_action( 'wp_enqueue_scripts', 'kripanov_anticopia_enqueue_assets' );
 
 /**
  * Prints a tiny early inline guard to reduce the unprotected window before deferred JS loads.
@@ -346,16 +345,18 @@ function kripanov_anticopia_early_guard() {
 		return;
 	}
 
-	echo "<script id=\"kripanov-anticopia-early\">(function(){try{";
+	// Match anticopia.js embed zones so YouTube/Gutenberg players stay clickable before deferred JS loads.
+	$early_media_check = "function acIsMedia(t){if(!t)return false;var n=t.nodeType===3?t.parentElement:t;if(!n||!n.closest)return false;var s='iframe,video,audio,embed,object,.wp-block-embed,.wp-block-embed-youtube,.wp-block-video,.wp-block-audio,.wp-block-embed__wrapper,.elementor-widget-video,.fluid-width-video-wrapper,.video-container,.wp-video';if(n.closest(s))return true;var h=n;while(h&&h!==document.body){if(h.querySelector&&h.querySelector('iframe,video,audio,embed,object')){if(h.closest('.wp-block-embed,.wp-block-embed__wrapper,.wp-block-video,.wp-block-audio,.elementor-widget-video,.fluid-width-video-wrapper,.video-container,.wp-video'))return true;}h=h.parentElement;}return false;}";
+
+	echo "<script id=\"kripanov-anticopia-early\">(function(){try{" . $early_media_check;
 	if ( ! empty( $options['disable_rightclick'] ) ) {
-		echo "document.addEventListener('contextmenu',function(e){e.preventDefault();},true);";
+		echo "document.addEventListener('contextmenu',function(e){if(acIsMedia(e.target))return;e.preventDefault();},true);";
 	}
 	if ( ! empty( $options['disable_selection'] ) ) {
-		echo "document.addEventListener('selectstart',function(e){var t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable))return;e.preventDefault();},true);";
+		echo "document.addEventListener('selectstart',function(e){var t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable))return;if(acIsMedia(t))return;e.preventDefault();},true);";
 	}
 	echo "}catch(e){}})();</script>\n";
 }
-add_action( 'wp_head', 'kripanov_anticopia_early_guard', 1 );
 
 /**
  * Prints the visitor-facing notice used as the only visible output when printing.
@@ -390,8 +391,6 @@ function kripanov_anticopia_print_notice() {
 		echo "<script>(function(){var n=document.querySelector('.anticopia-print-notice');if(n&&n.parentNode!==document.body){document.body.insertBefore(n,document.body.firstChild);}})();</script>\n";
 	}
 }
-add_action( 'wp_body_open', 'kripanov_anticopia_print_notice', 1 );
-add_action( 'wp_footer', 'kripanov_anticopia_print_notice', 1 );
 
 /**
  * Adds body classes so the CSS selectors can react to configuration.
@@ -434,9 +433,47 @@ function kripanov_anticopia_body_class( $classes ) {
 
 	return $classes;
 }
-add_filter( 'body_class', 'kripanov_anticopia_body_class' );
 
-require_once KRIPANOV_ANTICOPIA_DIR . 'includes/watermark.php';
+/**
+ * Registers public-facing hooks (scripts, body class, watermarks).
+ *
+ * @since 1.4.15
+ * @return void
+ */
+function kripanov_anticopia_register_public_hooks() {
+	static $registered = false;
+	if ( $registered ) {
+		return;
+	}
+	$registered = true;
+
+	add_action( 'wp_enqueue_scripts', 'kripanov_anticopia_enqueue_assets' );
+	add_action( 'wp_head', 'kripanov_anticopia_early_guard', 1 );
+	add_action( 'wp_body_open', 'kripanov_anticopia_print_notice', 1 );
+	add_action( 'wp_footer', 'kripanov_anticopia_print_notice', 1 );
+	add_filter( 'body_class', 'kripanov_anticopia_body_class' );
+	kripanov_anticopia_register_watermark_hooks();
+	kripanov_anticopia_register_watermark_burn_hooks();
+}
+
+/**
+ * Loads includes and wires frontend hooks only when protection is enabled in settings.
+ *
+ * @since 1.4.15
+ * @return void
+ */
+function kripanov_anticopia_bootstrap() {
+	require_once KRIPANOV_ANTICOPIA_DIR . 'includes/watermark.php';
+
+	$options = kripanov_anticopia_get_options();
+	if ( ! empty( $options['enabled'] ) ) {
+		kripanov_anticopia_register_public_hooks();
+	}
+
+	// Scheduled burn tasks may still fire briefly after a disable.
+	add_action( 'kripanov_anticopia_burn_attachment', 'kripanov_anticopia_burn_attachment_sizes' );
+}
+add_action( 'plugins_loaded', 'kripanov_anticopia_bootstrap', 5 );
 
 /**
  * Loads the admin settings page.

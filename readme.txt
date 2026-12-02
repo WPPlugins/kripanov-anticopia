@@ -2,8 +2,8 @@
 Contributors: kripanov
 Tags: anti-copy, copy-protection, right-click, devtools, anti-scraping
 Requires at least: 6.3
-Tested up to: 7.1.5
-Stable tag: 1.4.12
+Tested up to: 7.2
+Stable tag: 1.4.15
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -37,7 +37,7 @@ In addition to the common copy methods, the anti-copy protection also blocks ins
 
 = Compatibility =
 
-Verified with WordPress 7.1.5. Requires WordPress 6.3 or greater and PHP 7.4 or greater. WordPress 7.1 runs on PHP 7.4 through 8.5; PHP 8.4 and 8.5 are the versions recommended for a new WordPress 7.1 install. Uses the `defer` loading strategy of `wp_enqueue_script` (available since WP 6.3) to avoid blocking page rendering. Frontend-only: does not load scripts in wp-admin or the block editor, so it is unaffected by the iframed editor in WordPress 7.1.
+Verified with WordPress 7.2. Requires WordPress 6.3 or greater and PHP 7.4 or greater. WordPress 7.2 keeps the PHP 7.4 minimum and runs through PHP 8.6. Uses the `defer` loading strategy of `wp_enqueue_script` (available since WP 6.3) to avoid blocking page rendering. Frontend-only: does not load scripts in wp-admin or the block editor. Burned watermarks still hook `wp_generate_attachment_metadata`, which WordPress 7.2 fires for both classic uploads and client-side media processing.
 
 = Privacy =
 
@@ -76,6 +76,14 @@ Yes. Selection, context menu, image dragging and long-press protections work on 
 
 Yes. From **Settings > Anticopia** you can edit the toast text and the clipboard replacement text shown when a visitor tries to copy content.
 
+= Does YouTube or Vimeo still play when protection is on? =
+
+Yes. Embeds (Gutenberg YouTube block, iframes, HTML5 video/audio) are excluded from image overlays, selection blocks and touch blocks. YouTube playlists using the standard embed block should remain playable.
+
+= I turned off «Enable protection» but the site still acts protected — what should I check? =
+
+With **Enable protection** off, the plugin does not load `anticopia.css`, `anticopia.js`, body classes, or the early inline guard on the public site. If visitors still see blocked behavior, purge full-page cache (plugin, CDN, hosting) and test in a private window while logged out. In DevTools, the page should **not** load `anticopia.css` / `anticopia.js` and `window.KripanovAnticopia` should be **undefined**. If those assets are still present, cached HTML from when protection was on is the usual cause.
+
 == Screenshots ==
 
 1. Plugin settings panel under **Settings > Anticopia**.
@@ -83,6 +91,20 @@ Yes. From **Settings > Anticopia** you can edit the toast text and the clipboard
 3. Granular options to enable or disable each type of protection.
 
 == Changelog ==
+
+= 1.4.15 =
+* Frontend hooks (scripts, watermarks, body classes) register only when **Enable protection** is on (`plugins_loaded`), so disabled sites do not attach public callbacks.
+* Admin warning after toggling **Enable protection**: purge page cache and test in a private window.
+* Settings sidebar shows whether visitors receive Anticopia assets or not.
+
+= 1.4.14 =
+* Fix: YouTube/Vimeo playlists and Gutenberg embed blocks stay playable (wider embed zone detection, no figure shield on players, selection/early guard skip embeds).
+* FAQ: how to confirm protection is off and rule out page cache.
+* Burned-watermark background jobs no longer schedule when **Enable protection** is off.
+
+= 1.4.13 =
+* Verified compatibility with WordPress 7.2 and PHP 7.4 through 8.6. Minimum stays WordPress 6.3 and PHP 7.4.
+* GD watermark cleanup skips `imagedestroy()` on PHP 8.5 and 8.6, where it is deprecated. PHP 7.4 through 8.4 still call it.
 
 = 1.4.12 =
 * Verified compatibility with WordPress 7.1.5.and PHP 7.4 through 8.5 (8.4 and 8.5 recommended).
@@ -190,6 +212,15 @@ Yes. From **Settings > Anticopia** you can edit the toast text and the clipboard
 * Compatible with WordPress 6.9 and PHP 7.4+.
 
 == Upgrade Notice ==
+
+= 1.4.15 =
+After turning protection off, purge page cache so embeds (YouTube playlists) work for visitors.
+
+= 1.4.14 =
+YouTube playlist/embed playback with protection on; clearer behavior when **Enable protection** is off (purge cache if needed).
+
+= 1.4.13 =
+Verified with WordPress 7.2 and PHP 7.4 through 8.6. Requires WordPress 6.3+ and PHP 7.4+.
 
 = 1.4.12 =
 Print notice, fewer false alerts, and burned watermarks limited to real attachments.

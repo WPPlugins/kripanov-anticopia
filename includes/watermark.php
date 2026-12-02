@@ -427,7 +427,6 @@ function kripanov_anticopia_watermark_featured( $html, $post_id = 0, $post_thumb
 
 	return kripanov_anticopia_watermark_apply_to_html( $html, 'featured', $options, $attachment_id );
 }
-add_filter( 'post_thumbnail_html', 'kripanov_anticopia_watermark_featured', 20, 5 );
 
 /**
  * Adds watermark to images inside post/page content.
@@ -496,13 +495,6 @@ function kripanov_anticopia_watermark_content( $content ) {
 
 	return ( null === $replaced ) ? $content : $replaced;
 }
-add_filter( 'the_content', 'kripanov_anticopia_watermark_content', 18 );
-
-// Elementor renders its own content pipeline (works across Elementor 2.x–3.x).
-add_filter( 'elementor/frontend/the_content', 'kripanov_anticopia_watermark_content', 18 );
-
-// Divi sometimes exposes layout HTML through this filter when available.
-add_filter( 'et_builder_render_layout', 'kripanov_anticopia_watermark_content', 18 );
 
 /**
  * Elementor widget HTML (images outside the_content, Theme Builder, loops).
@@ -567,7 +559,6 @@ function kripanov_anticopia_elementor_widget_content( $widget_content, $widget =
 
 	return ( null === $replaced ) ? $widget_content : $replaced;
 }
-add_filter( 'elementor/widget/render_content', 'kripanov_anticopia_elementor_widget_content', 20, 2 );
 
 /**
  * Inline CSS variables for overlay watermark mode.
@@ -609,7 +600,6 @@ function kripanov_anticopia_watermark_enqueue_css() {
 
 	wp_add_inline_style( 'kripanov-anticopia', $css );
 }
-add_action( 'wp_enqueue_scripts', 'kripanov_anticopia_watermark_enqueue_css', 20 );
 
 /**
  * JS config for the DOM watermark applicator.
@@ -661,7 +651,6 @@ function kripanov_anticopia_watermark_post_class( $classes, $class, $post_id ) {
 	}
 	return $classes;
 }
-add_filter( 'post_class', 'kripanov_anticopia_watermark_post_class', 20, 3 );
 
 /**
  * Newspaper / tagDiv Composer: mark excluded module cards.
@@ -681,7 +670,6 @@ function kripanov_anticopia_watermark_td_module_class( $classes, $post ) {
 	}
 	return $classes;
 }
-add_filter( 'td_composer_module_exclusive_class', 'kripanov_anticopia_watermark_td_module_class', 20, 2 );
 
 /**
  * Resolve the real post ID while Cloud Library / Newspaper templates render.
@@ -814,7 +802,6 @@ function kripanov_anticopia_filter_attachment_image_src( $image, $attachment_id,
 
 	return $image;
 }
-add_filter( 'wp_get_attachment_image_src', 'kripanov_anticopia_filter_attachment_image_src', 20, 4 );
 
 /**
  * Disable srcset for burned featured images so the browser cannot pick an unmarked candidate.
@@ -833,7 +820,6 @@ function kripanov_anticopia_filter_image_srcset( $sources, $size_array, $image_s
 	}
 	return $sources;
 }
-add_filter( 'wp_calculate_image_srcset', 'kripanov_anticopia_filter_image_srcset', 20, 5 );
 
 /**
  * Burns watermark into Cloud Library / shortcode featured image HTML on singular views.
@@ -892,7 +878,6 @@ function kripanov_anticopia_shortcode_featured_burn( $output, $tag ) {
 
 	return ( null === $replaced ) ? $output : $replaced;
 }
-add_filter( 'do_shortcode_tag', 'kripanov_anticopia_shortcode_featured_burn', 20, 2 );
 
 /**
  * Cloud Library single templates: burn featured image after shortcodes render.
@@ -962,7 +947,6 @@ function kripanov_anticopia_filter_tdb_template_content( $content ) {
 
 	return is_string( $replaced ) ? $replaced : $content;
 }
-add_filter( 'tdb_template_content', 'kripanov_anticopia_filter_tdb_template_content', 20 );
 
 /**
  * Whether a URL points at this site's uploads directory.
@@ -1126,8 +1110,6 @@ function kripanov_anticopia_serve_burned_watermark() {
 function kripanov_anticopia_ajax_watermark() {
 	kripanov_anticopia_serve_burned_watermark();
 }
-add_action( 'wp_ajax_kripanov_anticopia_wm', 'kripanov_anticopia_ajax_watermark' );
-add_action( 'wp_ajax_nopriv_kripanov_anticopia_wm', 'kripanov_anticopia_ajax_watermark' );
 
 /**
  * Frontend endpoint: /?kripanov_wm=1&src=...&ctx=featured
@@ -1142,4 +1124,33 @@ function kripanov_anticopia_template_watermark() {
 	}
 	kripanov_anticopia_serve_burned_watermark();
 }
-add_action( 'template_redirect', 'kripanov_anticopia_template_watermark', 0 );
+
+/**
+ * Registers watermark frontend hooks (only when master protection is on).
+ *
+ * @since 1.4.15
+ * @return void
+ */
+function kripanov_anticopia_register_watermark_hooks() {
+	static $registered = false;
+	if ( $registered ) {
+		return;
+	}
+	$registered = true;
+
+	add_filter( 'post_thumbnail_html', 'kripanov_anticopia_watermark_featured', 20, 5 );
+	add_filter( 'the_content', 'kripanov_anticopia_watermark_content', 18 );
+	add_filter( 'elementor/frontend/the_content', 'kripanov_anticopia_watermark_content', 18 );
+	add_filter( 'et_builder_render_layout', 'kripanov_anticopia_watermark_content', 18 );
+	add_filter( 'elementor/widget/render_content', 'kripanov_anticopia_elementor_widget_content', 20, 2 );
+	add_action( 'wp_enqueue_scripts', 'kripanov_anticopia_watermark_enqueue_css', 20 );
+	add_filter( 'post_class', 'kripanov_anticopia_watermark_post_class', 20, 3 );
+	add_filter( 'td_composer_module_exclusive_class', 'kripanov_anticopia_watermark_td_module_class', 20, 2 );
+	add_filter( 'wp_get_attachment_image_src', 'kripanov_anticopia_filter_attachment_image_src', 20, 4 );
+	add_filter( 'wp_calculate_image_srcset', 'kripanov_anticopia_filter_image_srcset', 20, 5 );
+	add_filter( 'do_shortcode_tag', 'kripanov_anticopia_shortcode_featured_burn', 20, 2 );
+	add_filter( 'tdb_template_content', 'kripanov_anticopia_filter_tdb_template_content', 20 );
+	add_action( 'wp_ajax_kripanov_anticopia_wm', 'kripanov_anticopia_ajax_watermark' );
+	add_action( 'wp_ajax_nopriv_kripanov_anticopia_wm', 'kripanov_anticopia_ajax_watermark' );
+	add_action( 'template_redirect', 'kripanov_anticopia_template_watermark', 0 );
+}
